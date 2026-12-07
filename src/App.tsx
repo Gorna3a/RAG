@@ -5,6 +5,7 @@ import ChatWindow from './components/ChatWindow';
 import ChatInput from './components/ChatInput';
 import SettingsModal from './components/SettingsModal';
 import KnowledgeModal from './components/KnowledgeModal';
+import RagWalkthrough from './components/RagWalkthrough';
 import { useChatSessions } from './hooks/useChatSessions';
 import { useRagStatus } from './hooks/useRagStatus';
 import {
@@ -31,6 +32,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [isLoading, setIsLoading] = useState(false);
   const [starters, setStarters] = useState<string[]>([]);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -181,8 +183,16 @@ export default function App() {
               <PanelLeft size={18} />
             </button>
           )}
-          <h2 className="truncate font-display text-sm font-semibold">{chats.activeSession.title}</h2>
+          <h2 className="min-w-0 flex-1 truncate font-display text-sm font-semibold">{chats.activeSession.title}</h2>
+          <button
+            onClick={() => setWalkthroughOpen((o) => !o)}
+            className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${walkthroughOpen ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-paper text-ink hover:border-accent'}`}
+          >
+            {walkthroughOpen ? 'Hide walkthrough' : 'Walkthrough'}
+          </button>
         </header>
+
+        {walkthroughOpen && <RagWalkthrough config={config} />}
 
         <ChatWindow
           session={chats.activeSession}
