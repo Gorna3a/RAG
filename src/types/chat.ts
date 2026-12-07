@@ -3,6 +3,8 @@ export interface MessageSource {
   score: number;
   snippet: string;
   kind?: 'rule' | 'document' | 'memory';
+  /** Full text of the retrieved chunk, when available. */
+  excerpt?: string;
 }
 
 export interface Message {

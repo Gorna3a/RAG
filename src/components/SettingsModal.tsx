@@ -42,10 +42,7 @@ export default function SettingsModal(p: Props) {
       aria-labelledby="settings-title"
       onClick={p.onClose}
     >
-      <div
-        className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 id="settings-title" className="text-lg font-semibold">
             Settings
@@ -125,7 +122,7 @@ export default function SettingsModal(p: Props) {
           </div>
 
           <div className="rounded-lg border border-line bg-paper p-3 text-sm">
-            <div className="font-medium">Knowledge index</div>
+            <div className="font-display text-base font-semibold">Knowledge index</div>
             <p className="mt-1 text-xs text-muted">
               {indexing
                 ? p.progress.total > 0

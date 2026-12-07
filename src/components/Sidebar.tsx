@@ -8,6 +8,7 @@ interface Props {
   ragStatus: RagState;
   chunkCount: number;
   progress: { current: number; total: number };
+  memoryCount: number;
   onNew: () => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
@@ -34,7 +35,7 @@ export default function Sidebar(p: Props) {
     ) : (
       <>
         <Database size={14} />
-        Ready • {p.chunkCount} chunks
+        Ready · {p.chunkCount} chunks{p.memoryCount > 0 ? ` · ${p.memoryCount} memories` : ''}
       </>
     );
 

@@ -77,6 +77,7 @@ export default function App() {
               source: m.chunk.sourceFile,
               score: m.score,
               snippet: m.chunk.content.replace(/^\[RULE\]\s*/, '').slice(0, 160),
+              excerpt: m.chunk.content.replace(/^\[RULE\]\s*/, ''),
               kind: (m.chunk.isRule ?? m.chunk.content.startsWith('[RULE]'))
                 ? 'rule'
                 : 'document',
@@ -151,6 +152,7 @@ export default function App() {
             ragStatus={rag.status}
             chunkCount={rag.chunkCount}
             progress={rag.progress}
+            memoryCount={rag.memoryCount}
             onNew={chats.createSession}
             onSelect={chats.selectSession}
             onDelete={(id) => {

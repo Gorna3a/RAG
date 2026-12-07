@@ -50,6 +50,14 @@ body { background: var(--color-paper); color: var(--color-ink); font-family: var
 .md table { border-collapse: collapse; display: block; overflow-x: auto; }
 .md th, .md td { border: 1px solid var(--color-line); padding: 0.35rem 0.6rem; }
 
+.md > .fg-cursor { margin-top: 0; }
+.fg-cursor {
+  display: inline-block; width: 9px; height: 1.05em;
+  background: var(--color-accent); vertical-align: -0.15em;
+  animation: fg-blink 1s steps(1) infinite;
+}
+@keyframes fg-blink { 50% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

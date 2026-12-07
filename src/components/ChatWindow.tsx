@@ -36,7 +36,7 @@ function Sources({ sources }: { sources: NonNullable<Message['sources']> }) {
               </span>
               <span className="shrink-0 text-muted">{(s.score * 100).toFixed(0)}% match</span>
             </div>
-            <p className="mt-1 text-muted">{s.snippet}</p>
+            <p className="mt-1 text-muted whitespace-pre-wrap">{s.excerpt ?? s.snippet}</p>
           </li>
         ))}
       </ul>
@@ -103,6 +103,7 @@ export default function ChatWindow({ session, isLoading, starterPrompts, onPickP
                   ) : (
                     <div className="md">
                       <ReactMarkdown>{m.content}</ReactMarkdown>
+                      {isLoading && isLast && <span className="fg-cursor" aria-hidden="true" />}
                     </div>
                   )}
                 </div>
