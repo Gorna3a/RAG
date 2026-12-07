@@ -728,7 +728,7 @@
     <p class="rail-label">Contents</p>
     <nav class="steps" id="stepNav" aria-label="Slides"></nav>
     <div class="rail-foot">
-      <div class="rail-live"><span class="status-dot"></span> 16 slides · 8 min</div>
+      <div class="rail-live"><span class="status-dot"></span> 28 slides · ~15 min</div>
       <p>Why RAG exists, how the pipeline works, and how to evaluate it.</p>
       <div class="rail-keys"><kbd>←</kbd><kbd>→</kbd> navigate <span style="margin-left:auto">P</span> print</div>
     </div>
@@ -751,538 +751,166 @@
       </div>
     </header>
     <div class="progress"><i id="progressBar"></i></div>
-    <div class="slides" id="slides">
-      <section class="slide cover is-active" data-label="Overview" data-chapter="Overview" aria-hidden="false">
+        <div class="slides" id="slides">
+      <section class="slide cover is-active" data-label="Title" data-chapter="Part 1 ? Foundations" aria-hidden="false">
         <div class="slide-inner cover-frame">
           <div class="cover-copy">
-            <div class="kicker rv" style="--i:0">RAG · Field guide</div>
-            <h1 class="display rv" style="--i:1">Retrieval-<br>Augmented<br><em>Generation</em>.</h1>
-            <p class="lead rv" style="--i:2">Why plain LLMs fall short, how retrieval fixes it, and how to build a pipeline that answers with evidence — not guesses.</p>
-            <div class="pill-row rv" style="--i:3">
-              <span class="pill"><i class="live-dot"></i> 16 slides</span>
-              <span class="pill">Index → Retrieve → Generate</span>
-              <span class="pill">Cited by design</span>
-            </div>
-            <div class="cover-hint rv" style="--i:4"><kbd>→</kbd> to begin <span>·</span> <kbd>P</kbd> saves a PDF</div>
+            <div class="kicker rv" style="--i:0">Knowledge representation ? RAG</div>
+            <h1 class="display rv" style="--i:1">Knowledge<br>Representation in<br><em>RAG Systems</em>.</h1>
+            <p class="lead rv" style="--i:2">How knowledge is represented, stored, and retrieved so an LLM can use it ? with LlamaIndex, LangChain, and ChromaDB.</p>
+            <div class="pill-row rv" style="--i:3"><span class="pill"><i class="live-dot"></i> LlamaIndex ? LangChain ? ChromaDB</span><span class="pill">Docs ? Represent ? Store ? Retrieve ? Generate</span></div>
+            <div class="cover-hint rv" style="--i:4"><kbd>?</kbd> to begin <span>?</span> <kbd>P</kbd> saves a PDF</div>
           </div>
           <div class="cover-art rv" style="--i:2" aria-hidden="true">
             <div class="art-glow"></div>
             <div class="pipe-card">
-              <div class="pipe-head"><span>The RAG loop</span><span class="pipe-live"><i></i> grounded</span></div>
+              <div class="pipe-head"><span>Core pipeline</span><span class="pipe-live"><i></i> grounded</span></div>
               <div class="pipe-list">
-                <div class="pipe-row"><span class="pipe-idx">01</span><div class="pipe-main"><b>Index</b><span>load, chunk, embed, store</span></div><div class="pipe-visual v-docs"><i></i><i></i><i></i></div></div>
-                <div class="pipe-row"><span class="pipe-idx">02</span><div class="pipe-main"><b>Retrieve</b><span>embed the question, rank passages</span></div><div class="pipe-visual v-score"><i></i><i></i><i></i></div></div>
-                <div class="pipe-row"><span class="pipe-idx">03</span><div class="pipe-main"><b>Augment</b><span>evidence goes into the prompt</span></div><div class="pipe-visual v-chunks"><i></i><i></i><i></i></div></div>
-                <div class="pipe-row"><span class="pipe-idx">04</span><div class="pipe-main"><b>Generate</b><span>the model writes from context</span></div><div class="pipe-visual v-vec"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-                <div class="pipe-row"><span class="pipe-idx">05</span><div class="pipe-main"><b>Cite</b><span>every claim maps to a source</span></div><div class="pipe-visual v-ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div></div>
-              </div>
-            </div>
-            <div class="float-chip one"><span class="ok">●</span> grounded</div>
-            <div class="float-chip two"><span class="badge"></span> sources attached</div>
-          </div>
-        </div>
-      </section>
-
-      <section class="slide" data-label="The problem" data-chapter="Why RAG" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">The problem</div>
-            <h2 class="display rv" style="--i:1">A fluent model is not a factual one.</h2>
-            <p class="lead rv" style="--i:2">LLMs are trained to produce the next plausible token. That makes them excellent writers — and unreliable witnesses.</p>
-          </div>
-          <div class="problem-grid">
-            <div class="problem-card rv" style="--i:3">
-              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A5.5 5.5 0 0 0 4 7.5c0 1.7.8 3.2 2 4.2V16h7v-4.3c1.2-1 2-2.5 2-4.2A5.5 5.5 0 0 0 9.5 2z"/><path d="M6 20h7M7 23h5"/></svg></span>
-              <h3>Hallucinations</h3>
-              <p>It generates plausible text. Plausible is not the same as true, and confidence is not evidence.</p>
-              <span class="pc-tag">fabricated facts</span>
-            </div>
-            <div class="problem-card rv" style="--i:4">
-              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-              <h3>Outdated knowledge</h3>
-              <p>Training stops at a cutoff. Yesterday's policy, price, or API change is invisible.</p>
-              <span class="pc-tag">frozen weights</span>
-            </div>
-            <div class="problem-card rv" style="--i:5">
-              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-              <h3>No private data</h3>
-              <p>Your wiki, tickets, contracts, and code were never in the training set — and should not be.</p>
-              <span class="pc-tag">closed corpus</span>
-            </div>
-            <div class="problem-card rv" style="--i:6">
-              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M9 9h6M9 15h6"/></svg></span>
-              <h3>No sources</h3>
-              <p>A confident paragraph with no citation is hard to trust — and impossible to audit.</p>
-              <span class="pc-tag">unverifiable</span>
-            </div>
-          </div>
-          <div class="verdict rv" style="--i:7">
-            <span class="v-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
-            <div>The failure mode: <b>confident, fluent, and unverifiable.</b> Fine-tuning style does not give the model a library card.</div>
-            <span class="v-right">RAG fixes the inputs</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="slide" data-label="What is RAG" data-chapter="Definition" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Definition</div>
-            <h2 class="display rv" style="--i:1">Give the model an open book.</h2>
-            <p class="lead rv" style="--i:2">Retrieval-Augmented Generation finds relevant passages in your own knowledge base and places them in the prompt before the model writes a word.</p>
-          </div>
-          <div class="definition-grid">
-            <div class="definition-card rv" style="--i:3">
-              <p class="def-quote">“RAG = <em>retrieve</em> the right evidence, <em>augment</em> the prompt, then <em>generate</em> an answer grounded in it.”</p>
-              <p class="def-note">The model's weights stay frozen. Knowledge lives outside the model, so it can be updated, filtered, permissioned, and cited.</p>
-              <div class="def-formula">
-                <span class="def-part ret">Retrieve</span><span class="def-eq">+</span>
-                <span class="def-part aug">Augment</span><span class="def-eq">+</span>
-                <span class="def-part gen">Generate</span>
-                <span style="margin-left:auto;color:#8a96a2;font:7px var(--mono)">knowledge stays external</span>
-              </div>
-            </div>
-            <div class="analogy rv" style="--i:4">
-              <div class="exam-card">
-                <div class="exam-top"><b>Closed book</b><span class="chip">LLM alone</span></div>
-                <div class="exam-paper"><i></i><i></i><i class="short"></i><i></i><i class="short"></i></div>
-                <p class="exam-note">Answers from memory. Fast, but unsupported — and sometimes invented.</p>
-                <span class="exam-stamp">No notes</span>
-              </div>
-              <div class="exam-card open">
-                <div class="exam-top"><b>Open book</b><span class="chip doc">RAG</span></div>
-                <div class="exam-paper"><i></i><i class="hl"></i><i class="hl short"></i><i></i><i class="hl short"></i></div>
-                <p class="exam-note">Answers from retrieved passages. Slower, but checkable and current.</p>
-                <span class="exam-stamp">Evidence attached</span>
+                <div class="pipe-row"><span class="pipe-idx">01</span><div class="pipe-main"><b>Documents</b><span>raw files, pages, tables</span></div></div>
+                <div class="pipe-row"><span class="pipe-idx">02</span><div class="pipe-main"><b>Representation</b><span>chunks, vectors, metadata, graphs</span></div></div>
+                <div class="pipe-row"><span class="pipe-idx">03</span><div class="pipe-main"><b>Storage</b><span>vector DB + ANN index</span></div></div>
+                <div class="pipe-row"><span class="pipe-idx">04</span><div class="pipe-main"><b>Retrieval</b><span>search, filter, re-rank</span></div></div>
+                <div class="pipe-row"><span class="pipe-idx">05</span><div class="pipe-main"><b>Generation</b><span>grounded answer + citations</span></div></div>
               </div>
             </div>
           </div>
-          <div class="callout rv" style="--i:5"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><div><b>The analogy is exact:</b> retrieval chooses the pages, generation writes the answer, and citations show the page numbers.</div></div>
-        </div>
-      </section>
-      <section class="slide" data-label="At a glance" data-chapter="RAG at a glance" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">RAG at a glance</div>
-            <h2 class="display rv" style="--i:1">Five moves, one answer.</h2>
-            <p class="lead rv" style="--i:2">The whole idea fits on one line: find the evidence, put it in front of the model, then make the model show its work.</p>
-          </div>
-          <div class="glance rv" style="--i:3">
-            <div class="glance-step dark"><span class="gs-num">01 · QUESTION</span><h3>You ask</h3><p>A question in plain language, with context if needed.</p></div>
-            <div class="glance-arrow" aria-hidden="true">→</div>
-            <div class="glance-step retrieve"><span class="gs-num">02 · RETRIEVE</span><h3>Find evidence</h3><p>Search the private index for the most relevant passages.</p></div>
-            <div class="glance-arrow" aria-hidden="true">→</div>
-            <div class="glance-step"><span class="gs-num">03 · AUGMENT</span><h3>Build the brief</h3><p>Insert passages and citation rules into the prompt.</p></div>
-            <div class="glance-arrow" aria-hidden="true">→</div>
-            <div class="glance-step generate"><span class="gs-num">04 · GENERATE</span><h3>Write</h3><p>The LLM answers from the supplied evidence.</p></div>
-            <div class="glance-arrow" aria-hidden="true">→</div>
-            <div class="glance-step"><span class="gs-num">05 · ANSWER</span><h3>Cite</h3><p>A grounded answer with sources attached.</p></div>
-          </div>
-          <div class="kb-source rv" style="--i:4"><span class="kb-i"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><b>Your knowledge base</b> — documents, vectors, metadata, permissions <span style="color:#a3b0bc">→ feeds step 02</span></div>
-          <div class="callout rv" style="--i:5"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11z"/><path d="M10 21h4"/></svg></span><div><b>RAG does not change the model's memory.</b> It changes what is in front of the model at answer time. Fresh data can arrive without retraining.</div></div>
         </div>
       </section>
 
-      <section class="slide" data-label="Process" data-chapter="The process" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">The process · one page</div>
-            <h2 class="display rv" style="--i:1">Index once. Retrieve on every question.</h2>
-            <p class="lead rv" style="--i:2">Two pipelines share one embedding model. The first prepares knowledge offline; the second runs online for each question.</p>
-          </div>
-          <div class="process-board">
-            <div class="lane offline rv" style="--i:3">
-              <div class="lane-head"><span class="lane-tag">Phase 1 · indexing</span><b>Prepare knowledge</b><span>offline · run once, refresh when data changes</span></div>
-              <div class="lane-flow">
-                <div class="lane-step"><div class="ls-top"><span class="ls-n">01</span></div><b>Load &amp; clean</b><p>PDFs, pages, DBs, wikis. Strip noise; keep source, date, page.</p></div>
-                <div class="lane-arrow" aria-hidden="true">→</div>
-                <div class="lane-step"><div class="ls-top"><span class="ls-n">02</span></div><b>Chunk</b><p>Split on structure. ~300–800 tokens, 10–20% overlap.</p></div>
-                <div class="lane-arrow" aria-hidden="true">→</div>
-                <div class="lane-step"><div class="ls-top"><span class="ls-n">03</span></div><b>Embed</b><p>One vector per chunk, using the same model as queries.</p></div>
-                <div class="lane-arrow" aria-hidden="true">→</div>
-                <div class="lane-step"><div class="ls-top"><span class="ls-n">04</span></div><b>Store</b><p>Vectors + text + metadata in a vector DB; ANN index (HNSW).</p></div>
-              </div>
-            </div>
-            <div class="lane online rv" style="--i:4">
-              <div class="lane-head"><span class="lane-tag">Phases 2–3 · retrieval + generation</span><b>Answer a question</b><span>online · every request</span></div>
-              <div class="lane-flow">
-                <div class="lane-step optional"><div class="ls-top"><span class="ls-n">05</span></div><b>Query → vector</b><p>Rewrite typos / references, then embed with the same model.</p></div>
-                <div class="lane-arrow" aria-hidden="true">→</div>
-                <div class="lane-step"><div class="ls-top"><span class="ls-n">06</span></div><b>Search &amp; rank</b><p>Dense + sparse → top-k (3–10); re-rank 30 down to 5.</p></div>
-                <div class="lane-arrow" aria-hidden="true">→</div>
-                <div class="lane-step"><div class="ls-top"><span class="ls-n">07</span></div><b>Augment prompt</b><p>Insert [1]…[k] chunks + citation rules into the prompt.</p></div>
-                <div class="lane-arrow" aria-hidden="true">→</div>
-                <div class="lane-step"><div class="ls-top"><span class="ls-n">08</span></div><b>Generate &amp; cite</b><p>LLM answers from context; verify faithfulness; cite sources.</p></div>
-              </div>
-            </div>
-            <div class="process-foot rv" style="--i:5">
-              <span class="process-note"><b>same model</b> on both sides</span>
-              <span class="process-note"><b>k = 3–10</b> passages</span>
-              <span class="process-note"><b>10–20%</b> chunk overlap</span>
-              <span class="process-note"><b>re-rank</b> 30 → 5</span>
-              <span class="process-note"><b>cache</b> repeated queries</span>
-            </div>
-          </div>
-          <div class="callout rv" style="--i:6"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><div><b>The critical invariant:</b> documents and queries must be embedded by the same model. Vectors from different models live in different spaces and cannot be compared.</div></div>
-        </div>
+      <section class="slide" data-label="Why it matters" data-chapter="Part 1 ? Foundations" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Why knowledge representation matters</div><h2 class="display rv" style="--i:1">LLMs store knowledge implicitly.</h2><p class="lead rv" style="--i:2">This leads to hallucinations, outdated facts, no private data, and no sources.</p></div>
+        <div class="problem-grid rv" style="--i:3">
+          <div class="problem-card"><span class="pc-head"><span class="pc-label"><span class="dot hallucinate"></span> Hallucinations</span></span><p>Confidently wrong when details aren?t in weights.</p></div>
+          <div class="problem-card"><span class="pc-head"><span class="pc-label"><span class="dot stale"></span> Outdated facts</span></span><p>Cutoffs miss new policies, products, research.</p></div>
+          <div class="problem-card"><span class="pc-head"><span class="pc-label"><span class="dot private"></span> No private data</span></span><p>Your docs, tickets, wikis aren?t inside the model.</p></div>
+          <div class="problem-card"><span class="pc-head"><span class="pc-label"><span class="dot sources"></span> No sources</span></span><p>No audit trail for where answers came from.</p></div>
+        </div></div>
       </section>
 
-      <section class="slide" data-label="Components" data-chapter="Key components" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Key components</div>
-            <h2 class="display rv" style="--i:1">Four parts, four failure modes.</h2>
-            <p class="lead rv" style="--i:2">Each component is a quality lever. The weakest one sets the ceiling for the whole system.</p>
-          </div>
-          <div class="component-grid">
-            <div class="component-card rv" style="--i:3">
-              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M17 14l3 3-3 3"/></svg></span>
-              <span class="role">Meaning → vector</span>
-              <h3>Embedding model</h3>
-              <p>Turns text into numbers that preserve meaning. Use a multilingual model if the corpus is.</p>
-              <div class="examples"><span class="example-tag">MiniLM</span><span class="example-tag">BGE-M3</span><span class="example-tag">E5</span><span class="example-tag">text-embedding-3</span></div>
-            </div>
-            <div class="component-card warm rv" style="--i:4">
-              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
-              <span class="role">Fast similarity</span>
-              <h3>Vector database</h3>
-              <p>Stores vectors and metadata, then runs approximate nearest-neighbor search at scale.</p>
-              <div class="examples"><span class="example-tag">pgvector</span><span class="example-tag">Qdrant</span><span class="example-tag">Chroma</span><span class="example-tag">FAISS</span></div>
-            </div>
-            <div class="component-card violet rv" style="--i:5">
-              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
-              <span class="role">Find evidence</span>
-              <h3>Retriever</h3>
-              <p>Dense, sparse, or hybrid search; filters by metadata; optionally re-ranks candidates.</p>
-              <div class="examples"><span class="example-tag">BM25</span><span class="example-tag">hybrid</span><span class="example-tag">cross-encoder</span></div>
-            </div>
-            <div class="component-card rv" style="--i:6">
-              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-              <span class="role">Write the answer</span>
-              <h3>LLM</h3>
-              <p>Reads the assembled context and produces a grounded, cited response. It is the last mile.</p>
-              <div class="examples"><span class="example-tag">GPT</span><span class="example-tag">Claude</span><span class="example-tag">Llama</span><span class="example-tag">Mistral</span></div>
-            </div>
-          </div>
-          <div class="callout rv" style="--i:7"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span><div><b>If retrieval returns the wrong passage, the best LLM cannot save the answer.</b> Garbage in, confident garbage out.</div></div>
-        </div>
-      </section>
-      <section class="slide" data-label="Chunking" data-chapter="Chunking" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Chunking</div>
-            <h2 class="display rv" style="--i:1">The retrieval unit decides what can be found.</h2>
-            <p class="lead rv" style="--i:2">Documents are too long to embed whole and too vague as one vector. Chunking is the design decision with the biggest first-order impact.</p>
-          </div>
-          <div class="strategy-grid">
-            <div class="strategy rv" style="--i:3">
-              <h4>Fixed-size</h4>
-              <div class="viz fixed"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <p>Split every N tokens. Simple and predictable, but can cut a sentence mid-thought.</p>
-              <span class="verdict-line">fast baseline</span>
-            </div>
-            <div class="strategy rv" style="--i:4">
-              <h4>Recursive</h4>
-              <div class="viz recursive"><i></i><i></i><i></i><i></i><i></i></div>
-              <p>Split by section, then paragraph, then sentence — preserving the document's structure.</p>
-              <span class="verdict-line">safe default</span>
-            </div>
-            <div class="strategy rv" style="--i:5">
-              <h4>Semantic</h4>
-              <div class="viz semantic"><i></i><i></i><i></i><i></i><i></i></div>
-              <p>Split where the topic shifts, using embedding distance between adjacent sentences.</p>
-              <span class="verdict-line">higher cost</span>
-            </div>
-            <div class="strategy rv" style="--i:6">
-              <h4>Overlap</h4>
-              <div class="viz overlap"><i></i><i></i><i></i><i></i></div>
-              <p>Carry 10–20% of the previous chunk into the next so boundaries do not lose context.</p>
-              <span class="verdict-line">protects edges</span>
-            </div>
-          </div>
-          <div class="tradeoff rv" style="--i:7">
-            <div class="pole"><b>Small chunks</b><span>precise matches · less context</span></div>
-            <div class="slider" role="presentation"></div>
-            <div class="pole right"><b>Large chunks</b><span>more context · noisier matches</span></div>
-          </div>
-          <div class="defaults rv" style="--i:8"><b>Start here</b><span class="chip">300–800 tokens</span><span class="chip">10–20% overlap</span><span class="chip">keep headings + metadata</span><span style="color:#8a96a2">evaluate before tuning further</span></div>
-          <div class="callout rv" style="--i:9"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12a3 3 0 0 0 3 3h12"/><path d="M18 12l3 3-3 3"/><path d="M6 3L3 6l3 3"/></svg></span><div><b>Chunk for the question, not the document.</b> If a reader needs three surrounding paragraphs for a chunk to make sense, it is too small — or the metadata is missing.</div></div>
-        </div>
+      <section class="slide" data-label="What is RAG" data-chapter="Part 1 ? Foundations" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">What is RAG?</div><h2 class="display rv" style="--i:1">External, explicit knowledge.</h2><p class="lead rv" style="--i:2">Retrieve relevant passages, inject into the prompt ? an open-book exam.</p></div>
+        <div class="definition-grid rv" style="--i:3">
+          <div class="book-card"><span class="bk-head"><span class="bk-title">Closed book</span><span class="bk-chip closed">LLM only</span></span><span class="bk-line">From memory/weights.</span><span class="bk-line bk-fail">May guess.</span></div>
+          <div class="book-card" style="background:linear-gradient(180deg,#f3faf9,#fff)"><span class="bk-head"><span class="bk-title">Open book</span><span class="bk-chip open">RAG</span></span><span class="bk-line">From retrieved evidence.</span><span class="bk-line bk-ok">Grounded, citable.</span></div>
+        </div></div>
       </section>
 
-      <section class="slide" data-label="Retrieval" data-chapter="Retrieval techniques" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Retrieval techniques</div>
-            <h2 class="display rv" style="--i:1">Semantics find it. Keywords pin it.</h2>
-            <p class="lead rv" style="--i:2">Dense search handles paraphrases; BM25 handles exact names and codes. Production systems usually combine both — then re-rank the shortlist.</p>
-          </div>
-          <div class="retrieval-grid">
-            <div class="retrieval-card rv" style="--i:3">
-              <div class="rc-top"><h3>Dense</h3><span class="chip doc">vectors</span></div>
-              <p>Embeddings + cosine similarity. Finds meaning even when the words differ.</p>
-              <span class="best">best for natural questions</span>
-            </div>
-            <div class="retrieval-card rv" style="--i:4">
-              <div class="rc-top"><h3>Sparse · BM25</h3><span class="chip">terms</span></div>
-              <p>Term matching with IDF weighting. Strong on names, SKUs, statutes, error codes.</p>
-              <span class="best">best for exact terms</span>
-            </div>
-            <div class="retrieval-card hybrid rv" style="--i:5">
-              <div class="rc-top"><h3>Hybrid</h3><span class="chip doc">fusion</span></div>
-              <p>Combine dense + sparse scores. Usually the best default for real-world corpora.</p>
-              <span class="best">best overall recall</span>
-            </div>
-            <div class="retrieval-card rv" style="--i:6">
-              <div class="rc-top"><h3>Re-ranking</h3><span class="chip rule">precision</span></div>
-              <p>A cross-encoder scores each query–chunk pair. Retrieve 30, keep the best 5.</p>
-              <span class="best">best precision lift</span>
-            </div>
-          </div>
-          <div class="rerank-strip rv" style="--i:7">
-            <b>Pipeline</b><span>Query</span><span class="rr-arrow">→</span><span>Dense + BM25</span><span class="rr-arrow">→</span><span>Hybrid fusion</span><span class="rr-arrow">→</span><span>Top 30</span><span class="rr-arrow">→</span><span>Cross-encoder</span><span class="rr-arrow">→</span><span>Top 5 → prompt</span>
-            <span style="margin-left:auto" class="chip">metadata filters · tenant · date</span>
-          </div>
-          <div class="callout rv" style="--i:8"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><div><b>Measure retrieval separately from generation.</b> If the right chunk is not in the top-k, no prompt can fix the answer.</div></div>
-        </div>
+      <section class="slide" data-label="Core question" data-chapter="Part 1 ? Foundations" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Core question</div><h2 class="display rv" style="--i:1">How is knowledge represented, stored, and retrieved?</h2><p class="lead rv" style="--i:2">So an LLM can use it. Quality depends first on representation.</p></div></div>
       </section>
 
-      <section class="slide" data-label="Advanced RAG" data-chapter="Advanced RAG" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Advanced RAG</div>
-            <h2 class="display rv" style="--i:1">Add complexity only after you measure a failure.</h2>
-            <p class="lead rv" style="--i:2">These are targeted fixes, not a maturity checklist. Each one adds latency, cost, or moving parts — earn it with evidence.</p>
-          </div>
-          <div class="advanced-grid">
-            <div class="adv-card hot rv" style="--i:3"><span class="adv-num">01</span><div><h4>Query rewriting</h4><p>Resolve references, typos, and abbreviations before retrieval.</p></div></div>
-            <div class="adv-card hot rv" style="--i:4"><span class="adv-num">02</span><div><h4>HyDE</h4><p>Embed a hypothetical answer instead of a short, sparse question.</p></div></div>
-            <div class="adv-card rv" style="--i:5"><span class="adv-num">03</span><div><h4>Multi-query</h4><p>Generate several variants and merge their retrieved candidates.</p></div></div>
-            <div class="adv-card rv" style="--i:6"><span class="adv-num">04</span><div><h4>Parent–child chunks</h4><p>Match small chunks precisely; return the larger parent for context.</p></div></div>
-            <div class="adv-card rv" style="--i:7"><span class="adv-num">05</span><div><h4>Agentic RAG</h4><p>The model chooses tools, sources, and follow-up searches.</p></div></div>
-            <div class="adv-card rv" style="--i:8"><span class="adv-num">06</span><div><h4>GraphRAG</h4><p>Traverse entities and relationships for multi-hop questions.</p></div></div>
-          </div>
-          <div class="callout rv" style="--i:9"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><div><b>A golden set of 50 real questions will tell you more than any architecture diagram.</b> Fix the failure you can measure, then stop.</div></div>
-        </div>
-      </section>
-      <section class="slide" data-label="vs fine-tuning" data-chapter="RAG vs fine-tuning" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">RAG vs fine-tuning</div>
-            <h2 class="display rv" style="--i:1">Facts or behavior? Usually both.</h2>
-            <p class="lead rv" style="--i:2">They solve different problems. RAG adds knowledge at answer time; fine-tuning changes how the model behaves.</p>
-          </div>
-          <table class="compare rv" style="--i:3">
-            <thead><tr><th>Dimension</th><th>RAG</th><th>Fine-tuning</th></tr></thead>
-            <tbody>
-              <tr><th>What it adds</th><td class="rag">External, current knowledge</td><td class="ft">Style, format, task behavior</td></tr>
-              <tr><th>Data freshness</th><td class="rag">Update the index in minutes</td><td class="ft">Retrain over hours or days</td></tr>
-              <tr><th>Private data</th><td class="rag">Yes, with document-level permissions</td><td class="ft">Baked into weights — harder to govern</td></tr>
-              <tr><th>Citations</th><td class="rag win">Native — sources are retrieved</td><td class="ft">No — behavior only</td></tr>
-              <tr><th>Cost to change</th><td class="rag">Low: re-index new documents</td><td class="ft">High: GPUs + a fresh evaluation</td></tr>
-              <tr><th>Best for</th><td class="rag win">Policies, docs, support, code</td><td class="ft">Tone, classification, structure</td></tr>
-            </tbody>
-          </table>
-          <div class="verdict rv" style="--i:4">
-            <span class="v-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
-            <div><b>Use RAG for facts. Fine-tune for behavior.</b> Combine them when the answer must be grounded and on-brand.</div>
-            <span class="v-right">most production systems use both</span>
-          </div>
-        </div>
+      <section class="slide" data-label="Architecture" data-chapter="Part 1 ? Foundations" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Architecture at a glance</div><h2 class="display rv" style="--i:1">Documents ? Representation ? Storage ? Retrieval ? Generation.</h2></div>
+        <div class="glance rv" style="--i:2"><div class="glance-step"><span class="gs-num">01</span><h3>Documents</h3></div><div class="glance-arrow">?</div><div class="glance-step"><span class="gs-num">02</span><h3>Representation</h3></div><div class="glance-arrow">?</div><div class="glance-step"><span class="gs-num">03</span><h3>Storage</h3></div><div class="glance-arrow">?</div><div class="glance-step"><span class="gs-num">04</span><h3>Retrieval</h3></div><div class="glance-arrow">?</div><div class="glance-step generate"><span class="gs-num">05</span><h3>Generation</h3></div></div></div>
       </section>
 
-      <section class="slide" data-label="Evaluation" data-chapter="Evaluation" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Evaluation</div>
-            <h2 class="display rv" style="--i:1">Measure retrieval and generation separately.</h2>
-            <p class="lead rv" style="--i:2">A wrong answer can come from a missing chunk or from a careless model. Score both stages or you will optimize the wrong one.</p>
-          </div>
-          <div class="eval-grid">
-            <div class="eval-card rv" style="--i:3">
-              <span class="chip doc" style="width:fit-content">rank</span>
-              <h4>Context precision</h4>
-              <p>Of the passages retrieved, how many are actually relevant? Noise wastes tokens.</p>
-              <span class="check">rank-aware</span>
-            </div>
-            <div class="eval-card rv" style="--i:4">
-              <span class="chip" style="width:fit-content">coverage</span>
-              <h4>Context recall</h4>
-              <p>Did retrieval return every passage needed to answer the question?</p>
-              <span class="check">against gold sources</span>
-            </div>
-            <div class="eval-card rv" style="--i:5">
-              <span class="chip rule" style="width:fit-content">grounding</span>
-              <h4>Faithfulness</h4>
-              <p>Is every claim in the answer supported by the retrieved context?</p>
-              <span class="check">citation check</span>
-            </div>
-            <div class="eval-card rv" style="--i:6">
-              <span class="chip mem" style="width:fit-content">fit</span>
-              <h4>Answer relevance</h4>
-              <p>Does the answer address the question that was actually asked?</p>
-              <span class="check">human or LLM judge</span>
-            </div>
-          </div>
-          <div class="eval-loop rv" style="--i:7"><b style="color:var(--accent)">Loop</b><span>Golden questions</span><span>→</span><span>Run pipeline</span><span>→</span><span>Score</span><span>→</span><span>Inspect failures</span><span>→</span><span>Fix chunking / retrieval / prompt</span><span>→</span><span style="color:var(--accent)">repeat</span></div>
-          <div class="store-foot rv" style="--i:8"><span class="chip">RAGAS</span><span class="chip">TruLens</span><span class="chip">LLM-as-judge</span><span class="chip">human review</span><span style="align-self:center;color:#8a96a2;font:7.5px var(--mono)">track the same golden set in CI</span></div>
-          <div class="callout rv" style="--i:9"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><div><b>A prompt change that improves one demo can silently break ten real questions.</b> A fixed golden set turns “it feels better” into a regression test.</div></div>
-        </div>
+      <section class="slide" data-label="Levels" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Levels of representation</div><h2 class="display rv" style="--i:1">From raw text to graphs.</h2></div>
+        <div class="component-grid rv" style="--i:2"><div class="comp-card"><h3>Raw text</h3><p>Original documents/pages.</p></div><div class="comp-card"><h3>Chunks</h3><p>Units of knowledge.</p></div><div class="comp-card"><h3>Dense vectors</h3><p>Semantic embeddings.</p></div><div class="comp-card"><h3>Sparse vectors</h3><p>BM25/TF-IDF keywords.</p></div><div class="comp-card"><h3>Metadata</h3><p>Source, date, tags.</p></div><div class="comp-card"><h3>Graphs</h3><p>Relations, entities, hierarchies.</p></div></div></div>
       </section>
 
-      <section class="slide" data-label="Challenges" data-chapter="Challenges" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Challenges &amp; limitations</div>
-            <h2 class="display rv" style="--i:1">Where RAG pipelines break.</h2>
-            <p class="lead rv" style="--i:2">Most failures are retrieval failures, not model failures. Know the symptom before you tune the prompt.</p>
-          </div>
-          <div class="risk-list rv" style="--i:3">
-            <div class="risk-head"><span>Challenge</span><span>What you see</span><span>Mitigation</span></div>
-            <div class="risk-row"><span class="risk-name"><i></i>Bad chunking</span><span class="sym">Answers cut mid-thought; context missing.</span><span class="fix">Tune size/overlap; preserve headings.</span></div>
-            <div class="risk-row"><span class="risk-name"><i></i>Retrieval misses</span><span class="sym">The right document exists but never reaches the prompt.</span><span class="fix">Hybrid search, re-rank, raise k.</span></div>
-            <div class="risk-row"><span class="risk-name"><i></i>Latency</span><span class="sym">Embed + search + LLM adds seconds to every reply.</span><span class="fix">Cache, stream, parallelize, smaller models.</span></div>
-            <div class="risk-row"><span class="risk-name"><i></i>Cost</span><span class="sym">Long contexts and re-rankers add up quickly.</span><span class="fix">Cap top-k, batch, use cheaper embeddings.</span></div>
-            <div class="risk-row"><span class="risk-name"><i></i>Security</span><span class="sym">Cross-tenant leaks; prompt injection through documents.</span><span class="fix">ACL filters, sanitize context, isolate tenants.</span></div>
-          </div>
-          <div class="callout rv" style="--i:4"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><div><b>Instrument every stage.</b> Log the query, retrieved IDs, scores, prompt size, and final answer. Without traces, tuning is guesswork.</div></div>
-        </div>
-      </section>
-      <section class="slide" data-label="Use cases" data-chapter="Use cases" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Use cases</div>
-            <h2 class="display rv" style="--i:1">Where answers must be current, private, and cited.</h2>
-            <p class="lead rv" style="--i:2">If a wrong answer is expensive or a source is mandatory, RAG's evidence trail is the feature — not a nice-to-have.</p>
-          </div>
-          <div class="usecase-grid">
-            <div class="usecase rv" style="--i:3">
-              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 9h.01M15 9h.01M9 13h.01M15 13h.01M9 17h.01M15 17h.01"/></svg></span>
-              <div><h3>Enterprise knowledge</h3><p>Policies, onboarding, wikis, and internal documents across teams.</p><span class="why">permissions + freshness</span></div>
-            </div>
-            <div class="usecase rv" style="--i:4">
-              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-              <div><h3>Customer support</h3><p>Help center articles, macros, and resolved tickets.</p><span class="why">deflect + cite</span></div>
-            </div>
-            <div class="usecase rv" style="--i:5">
-              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span>
-              <div><h3>Legal &amp; medical search</h3><p>Case law, contracts, clinical guidelines, and research notes.</p><span class="why">traceability is mandatory</span></div>
-            </div>
-            <div class="usecase rv" style="--i:6">
-              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></span>
-              <div><h3>Code assistants</h3><p>Repositories, API docs, issues, and runbooks.</p><span class="why">version-aware retrieval</span></div>
-            </div>
-          </div>
-          <div class="callout rv" style="--i:7"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11z"/><path d="M10 21h4"/></svg></span><div><b>The common thread:</b> the answer changes often, lives behind permissions, or must be auditable. That is RAG's home turf — not open-ended chit-chat.</div></div>
-        </div>
+      <section class="slide" data-label="Chunking" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Chunking</div><h2 class="display rv" style="--i:1">Units of knowledge.</h2><p class="lead rv" style="--i:2">Fixed-size, recursive, semantic, overlap. Trade-off: precision vs context.</p></div></div>
       </section>
 
-      <section class="slide" data-label="Architecture" data-chapter="Architecture example" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Architecture example</div>
-            <h2 class="display rv" style="--i:1">A small pipeline you can build today.</h2>
-            <p class="lead rv" style="--i:2">A typical stack: LangChain or LlamaIndex for orchestration, an embedding model, a vector store, and an LLM.</p>
-          </div>
-          <div class="arch-grid">
-            <div class="code-card rv" style="--i:3">
-              <div class="code-head"><span>LangChain + Chroma · sketch</span><i><b></b><b></b><b></b></i></div>
-              <div style="white-space:pre;overflow-x:auto"><span class="c-cm"># index</span>
-docs   = loader.load()
-chunks = splitter.split_documents(docs)
-db     = Chroma.from_documents(chunks, embed)
-
-<span class="c-cm"># retrieve + generate</span>
-hits   = db.similarity_search(q, k=<span class="c-str">8</span>)
-ctx    = "\n\n".join(d.page_content for d in hits)
-prompt = template.format(context=ctx, question=q)
-answer = llm.invoke(prompt)  <span class="c-cm"># cite [1]..[k]</span></div>
-            </div>
-            <div class="arch-side">
-              <div class="arch-card rv" style="--i:4">
-                <h4>Swap the parts</h4>
-                <p>Any loader, splitter, embedder, store, or LLM can be replaced. Keep the interfaces boring.</p>
-                <div class="stack-pills"><span class="stack-pill">LangChain</span><span class="stack-pill">LlamaIndex</span><span class="stack-pill">Chroma</span><span class="stack-pill">pgvector</span><span class="stack-pill">Qdrant</span></div>
-              </div>
-              <div class="arch-card rv" style="--i:5">
-                <h4>This site's variant</h4>
-                <p>Transformers.js MiniLM + IndexedDB + OpenRouter — browser-native, 384-d, no vector server.</p>
-                <div class="stack-pills"><span class="stack-pill">Transformers.js</span><span class="stack-pill">IndexedDB</span><span class="stack-pill">MiniLM</span></div>
-              </div>
-              <div class="arch-card rv" style="--i:6">
-                <h4>Minimum viable RAG</h4>
-                <p>Load → chunk → embed → store → retrieve → prompt → cite. Ship that before adding agents.</p>
-              </div>
-            </div>
-          </div>
-          <div class="callout rv" style="--i:7"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><div><b>Start with 100 documents and 20 real questions.</b> Measure retrieval before you scale the stack — architecture is cheap, relevance is not.</div></div>
-        </div>
+      <section class="slide" data-label="Embeddings" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Embeddings</div><h2 class="display rv" style="--i:1">Knowledge as vectors.</h2><p class="lead rv" style="--i:2">Vector space + semantic similarity; dimensions vary; multilingual (Arabic/French/English).</p></div></div>
       </section>
 
-      <section class="slide" data-label="Takeaways" data-chapter="Conclusion" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">Conclusion</div>
-            <h2 class="display rv" style="--i:1">RAG is an evidence pipeline.</h2>
-            <p class="lead rv" style="--i:2">The model is the last mile. Most of the work — and most of the quality — happens before generation.</p>
-          </div>
-          <div class="takeaways">
-            <div class="takeaway-list">
-              <div class="takeaway rv" style="--i:3"><span class="tk">01</span><div><b>Retrieval quality sets the ceiling.</b> The right passage beats a better prompt.</div></div>
-              <div class="takeaway rv" style="--i:4"><span class="tk">02</span><div><b>Chunk for the question.</b> Structure-aware, overlapping, with metadata attached.</div></div>
-              <div class="takeaway rv" style="--i:5"><span class="tk">03</span><div><b>Use one embedding model.</b> Documents and queries must share a vector space.</div></div>
-              <div class="takeaway rv" style="--i:6"><span class="tk">04</span><div><b>Measure both stages.</b> Context precision/recall, faithfulness, answer relevance.</div></div>
-              <div class="takeaway rv" style="--i:7"><span class="tk">05</span><div><b>Cite everything.</b> Sources turn a plausible answer into a verifiable one.</div></div>
-            </div>
-            <div class="next-card rv" style="--i:5">
-              <h4>Your next 30 minutes</h4>
-              <div class="next-step"><span class="ns">01</span><div>Pick 20 real questions from your domain.</div></div>
-              <div class="next-step"><span class="ns">02</span><div>Index 50–100 documents with metadata.</div></div>
-              <div class="next-step"><span class="ns">03</span><div>Log retrieved sources and scores.</div></div>
-              <div class="next-step"><span class="ns">04</span><div>Fix the top failure; re-run the set.</div></div>
-              <a class="btn" href="./" style="margin-top:7px;align-self:flex-start;background:var(--accent);color:#fff">Try the browser demo
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-              </a>
-            </div>
-          </div>
-        </div>
+      <section class="slide" data-label="Similarity" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Similarity</div><h2 class="display rv" style="--i:1">Cosine, dot, Euclidean.</h2><p class="lead rv" style="--i:2">Cosine common for normalized embeddings; dot product equivalent if L2-normalized.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Sparse/Hybrid" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Sparse & hybrid</div><h2 class="display rv" style="--i:1">BM25 + dense wins.</h2><p class="lead rv" style="--i:2">Sparse for exact terms, dense for meaning; hybrid often best.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Metadata" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Metadata</div><h2 class="display rv" style="--i:1">Structured attributes.</h2><p class="lead rv" style="--i:2">Source, date, author, page, tags ? filtering and citations.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Graphs" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Graphs</div><h2 class="display rv" style="--i:1">When relations matter.</h2><p class="lead rv" style="--i:2">Knowledge graphs, entity?relation triples, GraphRAG.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Hierarchies" data-chapter="Part 2 ? Representation" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Hierarchies</div><h2 class="display rv" style="--i:1">Parent-child, summaries, trees.</h2><p class="lead rv" style="--i:2">Retrieve small units, expand context; tree/summary indexes.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Vector DBs" data-chapter="Part 3 ? Storage" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Vector DBs & ANN</div><h2 class="display rv" style="--i:1">HNSW scales search.</h2><p class="lead rv" style="--i:2">Approximate nearest neighbors trade tiny recall loss for speed.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="ChromaDB" data-chapter="Part 3 ? Storage" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">ChromaDB</div><h2 class="display rv" style="--i:1">Collections, docs, embeddings, metadata.</h2><p class="lead rv" style="--i:2">Lightweight, open source, easy local; filter queries; great for prototyping.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Retrieval" data-chapter="Part 3 ? Storage" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Retrieval strategies</div><h2 class="display rv" style="--i:1">top-k, MMR, filters, multi-query, re-rank.</h2><p class="lead rv" style="--i:2">Cross-encoder re-rankers often boost top results.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Query transforms" data-chapter="Part 3 ? Storage" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Query transforms</div><h2 class="display rv" style="--i:1">Rewrite, HyDE, decompose.</h2><p class="lead rv" style="--i:2">Improve the query before search.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Augment & generate" data-chapter="Part 3 ? Storage" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Augment & generate</div><h2 class="display rv" style="--i:1">Prompt + grounding + citations.</h2><p class="lead rv" style="--i:2">Inject context, instruct grounding, require citations.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="LlamaIndex" data-chapter="Part 4 ? Tools" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">LlamaIndex</div><h2 class="display rv" style="--i:1">Data-centric.</h2><p class="lead rv" style="--i:2">Readers, Documents/Nodes, index types, query engines, postprocessors.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="LangChain" data-chapter="Part 4 ? Tools" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">LangChain</div><h2 class="display rv" style="--i:1">Orchestration.</h2><p class="lead rv" style="--i:2">Loaders, splitters, embeddings, vector stores, retrievers, chains/LCEL, agents.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Chroma role" data-chapter="Part 4 ? Tools" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">ChromaDB role</div><h2 class="display rv" style="--i:1">Shared storage layer.</h2><p class="lead rv" style="--i:2">Plug Chroma into LlamaIndex or LangChain as the vector store.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Comparison" data-chapter="Part 4 ? Tools" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Comparison</div><h2 class="display rv" style="--i:1">LlamaIndex vs LangChain.</h2><p class="lead rv" style="--i:2">Focus, abstractions, strengths, use cases, learning curve.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="How they fit" data-chapter="Part 4 ? Tools" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">How they fit</div><h2 class="display rv" style="--i:1">Ingestion + retrieval + Chroma + LLM.</h2><p class="lead rv" style="--i:2">Orchestrate with LlamaIndex/LangChain, store in Chroma, generate with an LLM.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Demo" data-chapter="Part 5 ? Practice" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Demo pipeline</div><h2 class="display rv" style="--i:1">Load ? split ? embed ? store ? query.</h2><p class="lead rv" style="--i:2">Show both LlamaIndex and LangChain paths with retrieved chunks + sources.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Experiments" data-chapter="Part 5 ? Practice" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Experiments</div><h2 class="display rv" style="--i:1">Chunk size, embedding model, k.</h2><p class="lead rv" style="--i:2">Measure how choices change answer quality.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Evaluation" data-chapter="Part 5 ? Practice" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Evaluation</div><h2 class="display rv" style="--i:1">Context precision/recall, faithfulness, relevance.</h2><p class="lead rv" style="--i:2">RAGAS and LlamaIndex evaluators.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Challenges" data-chapter="Part 6 ? Wrap-up" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Challenges</div><h2 class="display rv" style="--i:1">Where pipelines break.</h2><p class="lead rv" style="--i:2">Chunking loss, bias/language limits, misses, ?lost in the middle?, cost, privacy.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Future" data-chapter="Part 6 ? Wrap-up" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Future</div><h2 class="display rv" style="--i:1">Agentic RAG, GraphRAG, multimodal, long context.</h2><p class="lead rv" style="--i:2">How representation and retrieval evolve.</p></div></div>
+      </section>
+
+      <section class="slide" data-label="Takeaways" data-chapter="Part 6 ? Wrap-up" aria-hidden="true">
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Conclusion</div><h2 class="display rv" style="--i:1">Representation quality drives RAG quality.</h2><p class="lead rv" style="--i:2">Design representation first, then tune retrieval and prompts.</p></div></div>
       </section>
 
       <section class="slide" data-label="References" data-chapter="References & Q&A" aria-hidden="true">
-        <div class="slide-inner">
-          <div class="s-head">
-            <div class="kicker rv" style="--i:0">References &amp; Q&amp;A</div>
-            <h2 class="display rv" style="--i:1">Read the primary sources.</h2>
-            <p class="lead rv" style="--i:2">Six starting points for the ideas in this deck — plus the two frameworks most people use to build it.</p>
-          </div>
-          <div class="ref-grid">
-            <div class="refs">
-              <div class="ref rv" style="--i:3"><span class="rn">01</span><div><b>Lewis et al. (2020).</b> Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">arXiv:2005.11401</a></div></div>
-              <div class="ref rv" style="--i:4"><span class="rn">02</span><div><b>Karpukhin et al. (2020).</b> Dense Passage Retrieval for Open-Domain QA. <a href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">arXiv:2004.04906</a></div></div>
-              <div class="ref rv" style="--i:5"><span class="rn">03</span><div><b>Robertson &amp; Zaragoza (2009).</b> The Probabilistic Relevance Framework: BM25 and Beyond. Foundations &amp; Trends in IR.</div></div>
-              <div class="ref rv" style="--i:6"><span class="rn">04</span><div><b>Malkov &amp; Yashunin (2018).</b> Efficient ANN search with HNSW graphs. <a href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">arXiv:1603.09320</a></div></div>
-              <div class="ref rv" style="--i:7"><span class="rn">05</span><div><b>Es et al. (2023).</b> RAGAS: Automated Evaluation of Retrieval Augmented Generation. <a href="https://arxiv.org/abs/2309.15217" target="_blank" rel="noopener">arXiv:2309.15217</a></div></div>
-              <div class="ref rv" style="--i:8"><span class="rn">06</span><div><b>Gao et al. (2023).</b> Retrieval-Augmented Generation for Large Language Models: A Survey. <a href="https://arxiv.org/abs/2312.10997" target="_blank" rel="noopener">arXiv:2312.10997</a></div></div>
-              <div class="defaults" style="margin-top:2px"><b>Tools</b><a href="https://python.langchain.com/docs/tutorials/rag/" target="_blank" rel="noopener" style="color:var(--accent)">LangChain RAG tutorial</a><span style="color:#c0c8d0">·</span><a href="https://docs.llamaindex.ai" target="_blank" rel="noopener" style="color:var(--accent)">LlamaIndex docs</a></div>
-            </div>
-            <div class="qa-card rv" style="--i:4">
-              <h3>Questions?</h3>
-              <p>Start with a small corpus, 20 real questions, and one measurable failure. That beats another architecture diagram.</p>
-              <div class="qa-foot">Press <kbd style="height:14px;min-width:14px;background:#25394a;border-color:#3a5064;color:#c9d9e6">P</kbd> to save this deck as PDF · 16 slides</div>
-              <button class="btn" type="button" id="printBtn2" style="width:fit-content;margin-top:3px">Save as PDF
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              </button>
-            </div>
-          </div>
-        </div>
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">References & Q&A</div><h2 class="display rv" style="--i:1">Resources.</h2></div>
+        <div class="ref-grid rv" style="--i:2"><div class="refs">
+          <div class="ref"><span class="rn">01</span><div><b>LlamaIndex docs</b> ? docs.llamaindex.ai</div></div>
+          <div class="ref"><span class="rn">02</span><div><b>LangChain RAG tutorial</b> ? python.langchain.com</div></div>
+          <div class="ref"><span class="rn">03</span><div><b>ChromaDB docs</b> ? docs.trychroma.com</div></div>
+        </div><div class="qa-card"><h3>Questions?</h3><p>Thank you.</p><button class="btn" type="button" id="printBtn2" style="width:fit-content;margin-top:3px">Save as PDF</button></div></div></div>
       </section>
-
-
-
-
-
     </div>
-    <footer class="controls">
+<footer class="controls">
       <button class="nav-btn" id="prevBtn" aria-label="Previous slide">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Back</span>
       </button>
