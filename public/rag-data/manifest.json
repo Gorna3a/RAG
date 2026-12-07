@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "files": [
+    { "path": "/rag-data/rules.md", "type": "rules" },
+    { "path": "/rag-data/knowledge.md", "type": "data" }
+  ]
+}

@@ -1,0 +1,1446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Retrieval-Augmented Generation · RAG Field Guide</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e6b63'/%3E%3Cpath d='M18 20h10a8 8 0 0 1 8 8v18a6 6 0 0 0-6-6H18zM50 20H40a8 8 0 0 0-8 8v18a6 6 0 0 1 6-6h12z' fill='none' stroke='%23e4f2f0' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --paper:#f5f6f7; --surface:#fff; --ink:#18212b; --muted:#5f6f7d; --line:#e1e6ea;
+    --accent:#0e6b63; --accent-2:#0a4f49; --accent-soft:#e4f2f0; --accent-bright:#6fe0cf;
+    --warm:#b86f22; --warm-2:#8a4f12; --warm-soft:#f8ecdc;
+    --violet:#6b5bd2; --violet-soft:#eeeafb;
+    --rail:#16212c; --rail-2:#1d2a37; --rail-line:#2a3a4a; --rail-text:#c9d3dd;
+    --green:#178a6d; --danger:#b42318;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --shadow: 0 1px 2px rgba(16,33,43,.05), 0 30px 70px rgba(5,16,23,.4);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;overflow:hidden;background:#0b1319;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  a{color:inherit}
+  svg{display:block}
+  ::selection{background:#bfe9e2;color:#062721}
+  :focus-visible{outline:2px solid var(--accent-bright);outline-offset:3px}
+  kbd{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border:1px solid #cfd6dd;border-bottom-width:2px;border-radius:4px;background:#fff;color:#56636f;font:8.5px var(--mono)}
+  .rail kbd{background:rgba(255,255,255,.06);border-color:#34485a;color:#9db0c1}
+
+  /* ---------- chrome ---------- */
+  .deck{position:relative;z-index:1;display:grid;grid-template-columns:260px minmax(0,1fr);height:100dvh;
+    background:
+      radial-gradient(900px 620px at -10% -20%, rgba(20,120,106,.26), transparent 62%),
+      radial-gradient(820px 520px at 112% 118%, rgba(184,111,34,.13), transparent 60%),
+      linear-gradient(180deg,#0f1a24,#0b1319 72%);
+  }
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.4;
+    background-image:radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);background-size:32px 32px;
+    -webkit-mask-image:radial-gradient(ellipse at 55% 40%, #000, transparent 76%);mask-image:radial-gradient(ellipse at 55% 40%, #000, transparent 76%);
+  }
+  .rail{display:flex;flex-direction:column;gap:22px;padding:22px 15px 16px;border-right:1px solid rgba(255,255,255,.08);overflow-y:auto;scrollbar-width:none}
+  .rail::-webkit-scrollbar{display:none}
+  .brand{display:flex;align-items:center;gap:11px;padding:0 7px}
+  .brand-mark{width:38px;height:38px;flex:none;border-radius:11px;display:grid;place-items:center;color:#dcfff8;
+    background:linear-gradient(145deg,#149184,#0a4f49);box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 8px 22px rgba(3,35,31,.5)}
+  .brand-text b{display:block;color:#f2f6f9;font-size:13px;letter-spacing:-.01em}
+  .brand-text small{display:block;margin-top:2px;color:#7f94a8;font:9.5px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+  .rail-rule{height:1px;background:rgba(255,255,255,.07);margin:0 7px}
+  .rail-label{margin:0 0 -13px;padding:0 8px;color:#657c90;font:9px/1 var(--mono);letter-spacing:.19em;text-transform:uppercase}
+  .steps{display:flex;flex-direction:column;gap:1px}
+  .step{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:7px;padding:8px 9px;border-radius:8px;text-align:left;color:#93a6b7;transition:background .2s,color .2s,box-shadow .2s}
+  .step .step-n{font:9px var(--mono);color:#5c7488;letter-spacing:.06em}
+  .step .step-t{font-size:11.5px;letter-spacing:-.005em}
+  .step:hover{background:rgba(255,255,255,.05);color:#e3ebf2}
+  .step.is-current{background:linear-gradient(90deg,rgba(20,142,128,.3),rgba(20,142,128,.04));color:#fff;box-shadow:inset 0 0 0 1px rgba(79,195,177,.22)}
+  .step.is-current .step-n{color:#7fd6c8}
+  .rail-foot{margin-top:auto;padding:12px 8px 0;border-top:1px solid rgba(255,255,255,.07);color:#7f94a8;font-size:10px;line-height:1.6}
+  .rail-live{display:inline-flex;align-items:center;gap:6px;margin-bottom:7px;color:#a9e7dd;font:8.5px var(--mono);letter-spacing:.11em;text-transform:uppercase}
+  .rail-foot p{margin:0}
+  .rail-keys{display:flex;gap:6px;align-items:center;margin-top:9px;font:8.5px var(--mono);color:#61798d}
+
+  .stage{position:relative;display:flex;flex-direction:column;min-width:0;gap:9px;padding:15px 19px 12px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 4px;color:#8ba0b4;font:9.5px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+  .top-left,.top-right{display:flex;align-items:center;gap:11px}
+  .status-dot{width:6px;height:6px;border-radius:50%;background:#4fc3b1;box-shadow:0 0 0 4px rgba(79,195,177,.12);animation:pulse 2.6s ease-in-out infinite}
+  .counter{color:#d7e2ec;letter-spacing:.1em}
+  .icon-btn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#8ba0b4;border:1px solid rgba(255,255,255,.1);transition:.2s}
+  .icon-btn:hover{background:rgba(255,255,255,.08);color:#fff}
+  .progress{height:2px;margin:0 4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .progress i{display:block;height:100%;width:11.11%;border-radius:99px;background:linear-gradient(90deg,#147d71,#6fe0cf);transition:width .45s cubic-bezier(.22,.8,.24,1)}
+  .slides{position:relative;flex:1;min-height:0}
+
+  .slide{position:absolute;inset:0;display:none;overflow-y:auto;overflow-x:hidden;padding:clamp(24px,3vw,42px);
+    border:1px solid rgba(255,255,255,.5);border-radius:20px;background:var(--paper);box-shadow:var(--shadow);
+    background-image:radial-gradient(rgba(24,33,43,.055) .7px, transparent .7px);background-size:20px 20px;
+    scrollbar-width:thin;scrollbar-color:#c9d0d6 transparent;
+  }
+  .slide::-webkit-scrollbar{width:8px}
+  .slide::-webkit-scrollbar-thumb{background:#ccd3d9;border-radius:9px}
+  .slide.is-active{display:block;animation:slide-in .5s cubic-bezier(.22,.8,.24,1) both}
+  .slide-inner{position:relative;z-index:1;min-height:100%;display:flex;flex-direction:column;gap:clamp(16px,2vw,24px)}
+  .slide:not(.cover) .slide-inner{justify-content:center}
+
+  .kicker{display:inline-flex;align-items:center;gap:9px;color:var(--accent);font:9.5px var(--mono);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+  .kicker::before{content:"";width:20px;height:1.5px;border-radius:2px;background:currentColor}
+  .display{font-family:var(--serif);font-weight:500;letter-spacing:-.03em;line-height:1.02;margin:.28em 0 0}
+  h1.display{font-size:clamp(44px,5.4vw,72px)}
+  h2.display{font-size:clamp(29px,3.1vw,43px);line-height:1.06}
+  .display em{font-style:italic;color:var(--accent)}
+  .lead{max-width:66ch;margin:.85em 0 0;color:#5b6977;font-size:clamp(13px,1.15vw,16px);line-height:1.62}
+  .lead strong{color:#2b3946;font-weight:600}
+  .s-head{max-width:940px}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#5b6875;font:8.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+  .chip.rule{background:var(--warm-soft);border-color:#efd5b3;color:var(--warm-2)}
+  .chip.doc{background:var(--accent-soft);border-color:#cbe8e4;color:var(--accent-2)}
+  .chip.mem{background:var(--violet-soft);border-color:#ddd6f8;color:#5142a8}
+  .callout{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-left:3px solid var(--accent);border-radius:0 9px 9px 0;background:linear-gradient(90deg,var(--accent-soft),rgba(228,242,240,.3));color:#0a4f49;font-size:11.5px;line-height:1.55}
+  .callout b{font-weight:650;color:#083f3a}
+  .callout .co-icon{flex:none;margin-top:1px;color:var(--accent)}
+
+  .slide.is-active .rv{animation:rise .65s cubic-bezier(.22,.8,.24,1) both;animation-delay:calc(90ms + var(--i,0)*65ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes slide-in{from{opacity:0;transform:translateY(10px) scale(.995)}to{opacity:1;transform:none}}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.9)}}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  @keyframes blink{0%,45%{opacity:1}50%,100%{opacity:0}}
+  @keyframes growX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @keyframes scan{0%{left:4%;opacity:0}10%{opacity:1}88%{opacity:1}100%{left:96%;opacity:0}}
+  @keyframes ring{0%{width:58px;height:58px;opacity:.85}100%{width:172px;height:172px;opacity:0}}
+
+  /* ---------- cover ---------- */
+  .cover-frame{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(320px,.88fr);gap:clamp(22px,3.6vw,50px);align-items:center;min-height:100%}
+  .cover h1{margin-top:13px}
+  .cover .lead{max-width:44ch;margin-top:16px}
+  .pill-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:19px}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#3d4a57;font-size:10px;letter-spacing:.01em}
+  .live-dot{width:6px;height:6px;border-radius:99px;background:var(--green);box-shadow:0 0 0 3px rgba(23,138,109,.14);animation:pulse 2.4s infinite}
+  .cover-hint{display:flex;align-items:center;gap:8px;margin-top:17px;color:#7a8794;font:10px var(--mono);letter-spacing:.03em}
+  .cover-hint span{color:#b2bcc6}
+  .cover-hint kbd{margin:0 1px}
+  .cover-art{position:relative;isolation:isolate}
+  .art-glow{position:absolute;inset:-16%;z-index:-1;filter:blur(6px);background:radial-gradient(closest-side,rgba(20,142,128,.2),transparent 70%)}
+  .pipe-card{position:relative;overflow:hidden;padding:16px;border:1px solid #2e4153;border-radius:18px;
+    background:linear-gradient(155deg,#1b2a38,#111c26 75%);box-shadow:0 26px 60px rgba(4,16,24,.5), inset 0 1px 0 rgba(255,255,255,.08)}
+  .pipe-card::before{content:"";position:absolute;width:230px;height:230px;right:-70px;top:-95px;border-radius:50%;background:radial-gradient(circle,rgba(79,195,177,.22),transparent 70%)}
+  .pipe-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#8fa6ba;font:8.5px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+  .pipe-live{display:inline-flex;align-items:center;gap:5px;color:#a9e7dd}
+  .pipe-live i{width:4px;height:4px;border-radius:50%;background:#6fe0cf;box-shadow:0 0 8px #4fc3b1}
+  .pipe-list{position:relative;display:flex;flex-direction:column;margin-top:7px}
+  .pipe-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid rgba(255,255,255,.06)}
+  .pipe-row:first-child{border-top:0}
+  .pipe-idx{width:15px;flex:none;color:#5f7a8f;font:8.5px var(--mono)}
+  .pipe-main{min-width:0;flex:1}
+  .pipe-main b{display:block;color:#dbe6ef;font-size:11px;font-weight:600;letter-spacing:-.005em}
+  .pipe-main span{display:block;margin-top:1px;color:#7e94a8;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pipe-visual{flex:none;display:flex;align-items:center;gap:3px}
+  .v-docs i{width:7px;height:10px;border:1px solid #4c6579;border-radius:2px}
+  .v-docs i:nth-child(2){border-color:#6fd3c4;background:rgba(79,195,177,.16)}
+  .v-chunks{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+  .v-chunks i{height:3px;border-radius:2px;background:#3f7f76}
+  .v-chunks i:nth-child(1){width:16px}.v-chunks i:nth-child(2){width:11px}.v-chunks i:nth-child(3){width:14px}
+  .v-vec{display:grid;grid-template-columns:repeat(4,4px);gap:2px}
+  .v-vec i{width:4px;height:4px;border-radius:1px;background:rgba(111,224,207,.65)}
+  .v-vec i:nth-child(3n){background:rgba(184,111,34,.75)}
+  .v-score{display:flex;align-items:flex-end;gap:2px;height:12px}
+  .v-score i{width:3px;border-radius:1px;background:#3f7f76}
+  .v-score i:nth-child(1){height:11px}.v-score i:nth-child(2){height:7px}.v-score i:nth-child(3){height:4px;background:#5c6f80}
+  .v-ok{color:#7fd6c8}
+  .float-chip{position:absolute;display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 12px 28px rgba(10,30,40,.18);color:#3b4a58;font:9px var(--mono);animation:float 6s ease-in-out infinite}
+  .float-chip.one{top:-13px;right:13px}
+  .float-chip.two{bottom:-13px;left:-9px;animation-delay:-3s}
+  .float-chip .ok{color:var(--green)}
+  .float-chip .badge{width:5px;height:5px;border-radius:1px;background:var(--accent)}
+  /* ---------- mental model ---------- */
+  .flow-board{display:flex;align-items:stretch}
+  .flow-node{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .fn-top{display:flex;align-items:center;gap:6px}
+  .fn-num{width:15px;height:15px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font:8px var(--mono)}
+  .flow-node b{font-size:10.5px;letter-spacing:-.01em}
+  .flow-node span{color:var(--muted);font-size:9px;line-height:1.4}
+  .flow-node.dark{background:var(--rail);border-color:#2a3d4e}
+  .flow-node.dark b{color:#e9f0f6}
+  .flow-node.dark span{color:#8499ac}
+  .flow-node.dark .fn-num{background:#4fc3b1;color:#062721}
+  .flow-node.accent{background:var(--accent-soft);border-color:#c6e6e2}
+  .flow-node.accent .fn-num{background:var(--accent-2)}
+  .flow-arrow{flex:none;width:22px;display:grid;place-items:center;color:#a3b0bc;font-size:12px}
+  .cast{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+  .cast-card{display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#fff}
+  .cast-icon{width:29px;height:29px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+  .cast-card.warm .cast-icon{background:var(--warm-soft);color:var(--warm)}
+  .cast-card.violet .cast-icon{background:var(--violet-soft);color:var(--violet)}
+  .cast-card h3{margin:0 0 3px;font-size:12px}
+  .cast-card p{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+  .cast-card code{font:9px var(--mono);color:#3b4a58;background:#f0f3f5;border-radius:3px;padding:1px 3px}
+
+  /* ---------- collect ---------- */
+  .shelf-grid{display:grid;grid-template-columns:1fr 38px 1fr;gap:11px;align-items:stretch}
+  .shelf{padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .shelf.dark{border-color:#2b3d4e;background:linear-gradient(160deg,#1a2937,#121d27)}
+  .shelf-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .shelf-head h3{margin:0;font-size:11.5px;letter-spacing:-.01em}
+  .shelf.dark .shelf-head h3{color:#e8eff5}
+  .shelf-head .src{color:var(--muted);font:8px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+  .shelf.dark .src{color:#7f94a8}
+  .file-list{display:flex;flex-direction:column;gap:5px}
+  .file{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fbfcfc;font-size:10px}
+  .shelf.dark .file{border-color:#2b3d4e;background:rgba(255,255,255,.04);color:#cdd9e4}
+  .file .fi{flex:none;color:var(--accent)}
+  .shelf.dark .file .fi{color:#6fd3c4}
+  .file .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:9.5px var(--mono)}
+  .file .chip{font-size:7.5px;padding:2px 5px}
+  .plus-sep{display:grid;place-items:center;color:#9aa8b5;font:13px var(--mono)}
+  .plus-sep span{width:28px;height:28px;display:grid;place-items:center;border:1px dashed #cfd6dd;border-radius:50%;background:#fff}
+  .source-band{grid-column:1/-1;display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px dashed #c7d2da;border-radius:9px;background:rgba(255,255,255,.65);font-size:10px;color:#55636f}
+  .source-band .sb-n{display:grid;place-items:center;width:17px;height:17px;flex:none;border-radius:5px;background:var(--rail);color:#8fd8cc;font:8px var(--mono)}
+  .source-band b{color:#2c3a47;font-weight:650}
+  .source-band .sb-tail{margin-left:auto;font:8px var(--mono);color:var(--muted);letter-spacing:.03em}
+  .fingerprint{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .fp-label{color:#8a96a2;font:8px var(--mono);letter-spacing:.09em;text-transform:uppercase}
+  .fp-code{margin-top:6px;padding:8px 10px;border:1px solid #e7eaee;border-radius:8px;background:#f3f5f7;color:#3b4a58;font:9px/1.7 var(--mono);word-break:break-word}
+  .fp-code b{color:var(--accent)}
+  .fp-branch{display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .branch{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border:1px solid #edf0f2;border-radius:7px;background:#f8fafb;font-size:9.5px;line-height:1.4}
+  .branch .bi{flex:none;padding:1px 4px;border-radius:3px;background:var(--green);color:#fff;font:7.5px var(--mono);letter-spacing:.04em}
+  .branch.rebuild .bi{background:var(--warm)}
+  .branch b{font-weight:650}
+
+  /* ---------- chunk ---------- */
+  .chunk-lab{display:grid;grid-template-columns:.92fr 1.08fr;gap:15px;align-items:start}
+  .doc-sheet{position:relative;overflow:hidden;padding:13px 14px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#47535f;font-size:10px;line-height:1.55}
+  .doc-sheet::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,var(--accent),#8bd6ca)}
+  .doc-title{display:flex;align-items:center;gap:6px;margin-bottom:7px;color:var(--muted);font:8px var(--mono);letter-spacing:.06em}
+  .doc-sheet h4{margin:8px 0 2px;color:#1e2c38;font-size:10.5px;font-weight:650}
+  .doc-sheet p{margin:0 0 6px}
+  .doc-sheet .mark{background:var(--accent-soft);box-shadow:0 0 0 3px var(--accent-soft);border-radius:2px}
+  .doc-sheet .cut{display:flex;align-items:center;gap:6px;margin:7px 0;color:var(--warm);font:7.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+  .doc-sheet .cut::before,.doc-sheet .cut::after{content:"";height:1px;flex:1;background:repeating-linear-gradient(90deg,#e3c9a8 0 4px,transparent 4px 8px)}
+  .chunk-stack{display:flex;flex-direction:column;gap:6px}
+  .chunk-card{display:flex;gap:8px;align-items:flex-start;padding:8px 9px;border:1px solid var(--line);border-left:3px solid #74c8bc;border-radius:8px;background:#fff}
+  .chunk-card.rule{border-left-color:var(--warm);background:#fffbf5}
+  .chunk-id{flex:none;width:38px;color:var(--muted);font:7.5px/1.5 var(--mono);letter-spacing:.03em}
+  .chunk-body{min-width:0}
+  .cc-head{display:flex;align-items:center;gap:5px;margin-bottom:2px}
+  .cc-head b{color:#3a4753;font:8.5px var(--mono)}
+  .chunk-body p{margin:0;display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:#43505c;font-size:9.5px;line-height:1.45}
+  .specs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .spec{padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .spec b{display:block;font:600 16px/1 var(--serif);letter-spacing:-.02em;color:var(--ink)}
+  .spec span{display:block;margin-top:3px;color:var(--muted);font-size:8.5px;line-height:1.35}
+  /* ---------- embed ---------- */
+  .embed-lab{display:grid;grid-template-columns:.9fr 172px 1.1fr;gap:13px;align-items:center}
+  .embed-source{padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#43505c;font-size:9.5px;line-height:1.5}
+  .es-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;color:var(--muted);font:7.5px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+  .embed-source b{color:#26333f;font-size:10px}
+  .model-core{position:relative;overflow:hidden;padding:16px 9px;border:1px solid #2c4052;border-radius:13px;background:linear-gradient(160deg,#1b2a38,#111c26);color:#e9f0f5;text-align:center}
+  .model-core::before,.model-core::after{content:"";position:absolute;left:50%;top:50%;border:1px solid rgba(79,195,177,.25);border-radius:50%;transform:translate(-50%,-50%);animation:ring 4s ease-out infinite}
+  .model-core::before{width:86px;height:86px}
+  .model-core::after{width:86px;height:86px;animation-delay:2s}
+  .mc-icon{position:relative;z-index:1;width:32px;height:32px;margin:0 auto 7px;border:1px solid rgba(79,195,177,.3);border-radius:9px;display:grid;place-items:center;background:rgba(79,195,177,.14);color:#7fd6c8}
+  .model-core b{position:relative;z-index:1;display:block;color:#f3fbfd;font:600 10px var(--mono);letter-spacing:.01em}
+  .model-core span{position:relative;z-index:1;display:block;margin-top:2px;color:#93a9bc;font-size:8px;line-height:1.4}
+  .vec-card{padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}
+  .vec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;color:var(--muted);font:7.5px var(--mono);letter-spacing:.07em;text-transform:uppercase}
+  .vec-wrap{position:relative;overflow:hidden;padding:1px;border-radius:5px}
+  .vec-grid{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
+  .vec-cell{aspect-ratio:1;border-radius:2px;background:var(--accent);transition:transform .2s}
+  .vec-cell:hover{transform:scale(1.15)}
+  .vec-scan{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 10px 2px rgba(79,195,177,.9);opacity:0}
+  .slide.is-active .vec-scan{animation:scan 4.2s ease-in-out 1.1s infinite}
+  .vec-legend{display:flex;align-items:center;gap:11px;margin-top:7px;color:var(--muted);font:7.5px var(--mono)}
+  .vec-legend i{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:2px}
+  .embed-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .fact{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .fact .fnum{flex:none;color:var(--accent);font:600 17px/1 var(--serif);letter-spacing:-.03em}
+  .fact b{display:block;margin-bottom:1px;font-size:9.5px}
+  .fact span{display:block;color:var(--muted);font-size:8.5px;line-height:1.4}
+  .embed-note{display:flex;align-items:center;gap:7px;color:var(--muted);font:8.5px var(--mono);letter-spacing:.01em}
+  .embed-note .shield{flex:none;color:var(--green)}
+
+  /* ---------- store ---------- */
+  .store-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:13px;align-items:start}
+  .db-panel,.swap-panel{padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#fff}
+  .db-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .db-head h3,.swap-panel h3{margin:0;font-size:11px}
+  .mono-note{color:var(--muted);font:7.5px var(--mono);letter-spacing:.05em}
+  .db-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .db-table{padding:7px 8px;border:1px solid #e9edf0;border-radius:7px;background:#fafbfc}
+  .db-table.live{border-color:#cfe6e2;background:var(--accent-soft)}
+  .tname{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#2c3a47;font:600 9px var(--mono)}
+  .tname em{font:normal 6.5px var(--mono);letter-spacing:.04em;padding:1px 3px;border-radius:3px;background:#fff;color:var(--accent)}
+  .tcols{margin-top:2px;color:#8a96a2;font:7.5px/1.45 var(--mono)}
+  .swap-cols{display:grid;grid-template-columns:1fr 26px 1fr;gap:5px;align-items:center}
+  .swap-box{padding:9px 7px;border:1px solid var(--line);border-radius:8px;background:#fafbfc;text-align:center}
+  .swap-box .sb-icon{width:22px;height:22px;margin:0 auto;border-radius:6px;display:grid;place-items:center;background:#eef1f3;color:#7a8794}
+  .swap-box b{display:block;margin-top:4px;font-size:9px}
+  .swap-box span{display:block;margin-top:1px;color:var(--muted);font-size:7.5px;line-height:1.35}
+  .swap-box.old{opacity:.6}
+  .swap-box.new{border-color:#bfe2dd;background:var(--accent-soft)}
+  .swap-box.new .sb-icon{background:#fff;color:var(--accent)}
+  .swap-arrow{display:grid;place-items:center;color:var(--accent);font-size:15px}
+  .rollback{display:flex;gap:7px;align-items:flex-start;margin-top:8px;padding:7px 8px;border-radius:7px;background:var(--warm-soft);color:#7a470f;font-size:8.5px;line-height:1.45}
+  .rollback svg{flex:none;margin-top:1px}
+  .store-foot{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+
+  /* ---------- retrieve ---------- */
+  .retrieve-grid{display:grid;grid-template-columns:1.34fr .66fr;gap:13px;align-items:start}
+  .query-bar{display:flex;align-items:center;gap:8px;margin-bottom:9px;padding:9px 11px;border-radius:10px;background:var(--rail);color:#edf3f8;font-size:11px;box-shadow:0 10px 24px rgba(10,25,35,.18)}
+  .qb-avatar{width:21px;height:21px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(79,195,177,.16);color:#7fd6c8}
+  .qb-tag{margin-left:auto;padding:2px 6px;border:1px solid rgba(79,195,177,.3);border-radius:4px;color:#8fd8cc;font:7.5px var(--mono);letter-spacing:.05em;white-space:nowrap}
+  .results{padding:1px 11px;border:1px solid var(--line);border-radius:11px;background:#fff}
+  .result{display:grid;grid-template-columns:1fr 56px 64px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #edf0f2}
+  .result:first-child{border-top:0}
+  .r-main{min-width:0}
+  .r-top{display:flex;align-items:center;gap:5px;min-width:0}
+  .r-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3c4a57;font:8.5px var(--mono);letter-spacing:-.01em}
+  .r-snippet{margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8a96a2;font-size:8.5px}
+  .scorebar{position:relative;height:5px;border-radius:99px;background:#eef1f3}
+  .scorebar i{display:block;height:100%;border-radius:99px;background:var(--accent);transform-origin:left;animation:growX .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:.3s}
+  .scorebar .cutline{position:absolute;left:25%;top:-3px;bottom:-3px;width:1px;border-left:1px dashed #b6c0c9}
+  .result.low .scorebar i{background:#c6cdd4}
+  .result.rule .scorebar i{background:var(--warm)}
+  .score{color:#5c6a78;font:8px var(--mono);text-align:right}
+  .status{padding:2px 3px;border-radius:3px;text-align:center;font:6.8px var(--mono);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+  .status.hit{background:var(--accent-soft);color:var(--accent)}
+  .status.miss{background:#f0f2f4;color:#84919e}
+  .status.pin{background:var(--warm-soft);color:var(--warm)}
+  .legend{display:flex;align-items:center;gap:11px;margin-top:6px;color:var(--muted);font:7.5px var(--mono)}
+  .legend .dash{display:inline-block;width:0;height:6px;border-left:1px dashed #9aa6b1;margin-right:4px}
+  .selection{padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}
+  .selection h3{margin:0 0 7px;font-size:10.5px}
+  .sel-row{display:flex;gap:7px;align-items:flex-start;padding:7px 0;border-top:1px solid #edf0f2}
+  .sel-row:first-of-type{padding-top:0;border-top:0}
+  .sel-count{width:24px;height:24px;flex:none;border-radius:7px;display:grid;place-items:center;font:600 8px var(--mono)}
+  .sel-count.rule{background:var(--warm-soft);color:var(--warm)}
+  .sel-count.doc{background:var(--accent-soft);color:var(--accent)}
+  .sel-count.mem{background:var(--violet-soft);color:var(--violet)}
+  .sel-row b{display:block;font-size:9.5px}
+  .sel-row span{display:block;margin-top:1px;color:var(--muted);font-size:8px;line-height:1.4}
+  .selection .tiny{margin-top:6px;padding-top:6px;border-top:1px dashed #e3e7ea;color:#8a96a2;font:7.5px/1.45 var(--mono)}
+  /* ---------- answer ---------- */
+  .answer-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:15px;align-items:start}
+  .stack-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;color:var(--muted);font:7.5px var(--mono);letter-spacing:.07em;text-transform:uppercase}
+  .prompt-stack{display:flex;flex-direction:column;gap:4px}
+  .p-row{display:grid;grid-template-columns:19px 1fr;gap:8px;align-items:center;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:#47535f;font-size:9.5px;line-height:1.35}
+  .p-row .pn{color:#8a96a2;font:7px var(--mono)}
+  .p-row b{font-weight:600}
+  .p-row.sys{background:#f5f7f8;border-color:#e4e8eb}
+  .p-row.rule{border-left:3px solid var(--warm);background:#fffbf5}
+  .p-row.doc{border-left:3px solid var(--accent)}
+  .p-row.mem{border-left:3px solid var(--violet);background:#faf9ff}
+  .p-row.turn{border-left:3px solid #a9b4bf}
+  .p-row.q{border-left:3px solid var(--ink);background:#f2f4f6;color:#26333f;font-weight:600}
+  .answer-col{display:flex;flex-direction:column;gap:7px}
+  .bubble{position:relative;min-height:100px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#394652;font-size:9.5px;line-height:1.6}
+  .bubble-head{display:flex;align-items:center;gap:6px;margin-bottom:5px;color:var(--muted);font:7.5px var(--mono);letter-spacing:.05em}
+  .bubble .avatar{width:16px;height:16px;border-radius:5px;display:grid;place-items:center;background:var(--rail);color:#8fd8cc;font-size:7px}
+  .bubble p{margin:0}
+  .cursor{display:inline-block;width:1.5px;height:10px;margin-left:2px;background:var(--accent);vertical-align:-1px;animation:blink 1.1s steps(1) infinite}
+  .sources-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+  .src-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 5px;border:1px solid var(--line);border-radius:4px;background:#fff;color:#5c6a78;font:7px var(--mono)}
+  .src-pill .sq{width:4px;height:4px;border-radius:1px}
+  .src-pill.rule .sq{background:var(--warm)}
+  .src-pill.doc .sq{background:var(--accent)}
+  .src-pill.mem .sq{background:var(--violet)}
+  .answer-meta{display:flex;align-items:center;justify-content:space-between;padding:0 2px;color:#8a96a2;font:7px var(--mono)}
+  .checklist{display:flex;flex-direction:column;gap:5px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fbfcfc}
+  .check-item{display:flex;gap:7px;align-items:flex-start;color:#5c6a78;font-size:8.5px;line-height:1.4}
+  .check-item .tick{flex:none;width:13px;height:13px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:7px;margin-top:1px}
+  .check-item b{color:#2c3a47;font-weight:650}
+
+  /* ---------- recap ---------- */
+  .timeline{display:grid;grid-template-columns:repeat(6,1fr)}
+  .tl-step{position:relative;padding-right:8px}
+  .tl-step::before{content:"";position:absolute;left:19px;right:0;top:8px;height:1px;background:#d5dce2}
+  .tl-step:last-child::before{display:none}
+  .tl-dot{position:relative;z-index:1;width:18px;height:18px;border:1px solid #bcded9;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--accent);font:7px var(--mono)}
+  .tl-step h3{margin:7px 0 1px;font-size:9.5px;letter-spacing:-.005em}
+  .tl-step p{margin:0;color:var(--muted);font-size:8px;line-height:1.4}
+  .tl-step .metric{display:block;margin-top:3px;color:var(--accent);font:7px var(--mono)}
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+  .stat{padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .stat b{display:block;color:var(--ink);font:600 16px/1 var(--serif);letter-spacing:-.03em}
+  .stat span{display:block;margin-top:2px;color:var(--muted);font:7px/1.35 var(--mono)}
+  .cta{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 17px;border-radius:12px;background:linear-gradient(115deg,#16212c,#213341);color:#e9f0f5}
+  .cta::after{content:"";position:absolute;width:230px;height:230px;right:-75px;top:-125px;border-radius:50%;background:radial-gradient(circle,rgba(79,195,177,.25),transparent 70%)}
+  .cta h3{margin:0 0 2px;font:500 clamp(16px,1.5vw,20px)/1.15 var(--serif);letter-spacing:-.02em}
+  .cta p{max-width:54ch;margin:0;color:#a5b6c5;font-size:9px;line-height:1.5}
+  .cta-actions{position:relative;z-index:1;flex:none;display:flex;gap:7px;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid transparent;border-radius:999px;background:#6fe0cf;color:#062721;font-size:9.5px;font-weight:650;text-decoration:none;white-space:nowrap;transition:transform .2s,background .2s}
+  .btn:hover{transform:translateY(-1px);background:#8ceadc}
+  .btn.ghost{background:transparent;border-color:rgba(255,255,255,.2);color:#dce7f0}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .footnote{margin-top:1px;color:#95a1ac;font:7px/1.5 var(--mono)}
+
+  /* ---------- controls ---------- */
+  .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 4px 2px}
+  .nav-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.05);color:#d5e0ea;font-size:10px;transition:.2s}
+  .nav-btn:hover:not(:disabled){background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.2)}
+  .nav-btn:disabled{opacity:.32;cursor:default}
+  .nav-btn.primary{background:#6fe0cf;border-color:transparent;color:#062721;font-weight:650}
+  .nav-btn.primary:hover:not(:disabled){background:#8ceadc}
+  #prevBtn{justify-self:start}
+  .ctrl-right{justify-self:end;display:flex;align-items:center;gap:9px}
+  .dots{display:flex;align-items:center;justify-self:center;gap:6px}
+  .dot-btn{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.22);transition:.25s}
+  .dot-btn:hover{background:rgba(255,255,255,.45)}
+  .dot-btn.is-current{width:21px;background:#6fe0cf}
+  .kbd-hint{display:flex;align-items:center;gap:3px;color:#5f7487}
+
+  /* ---------- problem ---------- */
+  .problem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .problem-card{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:11px 11px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .problem-card::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--warm),#e0b47e)}
+  .problem-icon{width:27px;height:27px;flex:none;border-radius:7px;display:grid;place-items:center;background:var(--warm-soft);color:var(--warm)}
+  .problem-card h3{margin:0;font-size:10.5px;letter-spacing:-.005em}
+  .problem-card p{margin:0;color:var(--muted);font-size:8.5px;line-height:1.5}
+  .problem-card .pc-tag{margin-top:auto;padding-top:5px;color:#a3adb8;font:7px var(--mono);letter-spacing:.04em;text-transform:uppercase}
+  .verdict{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;background:var(--rail);color:#dbe6ef;font-size:9px;line-height:1.5}
+  .verdict .v-ico{flex:none;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;background:rgba(184,111,34,.18);color:#e3b47e}
+  .verdict b{color:#f0f6fa}
+  .verdict .v-right{margin-left:auto;flex:none;color:#8fd8cc;font:8px var(--mono);letter-spacing:.04em}
+
+  /* ---------- definition ---------- */
+  .definition-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:stretch}
+  .definition-card{display:flex;flex-direction:column;padding:15px 16px;border:1px solid var(--line);border-radius:11px;background:#fff}
+  .definition-card .def-quote{margin:0;color:#2c3a47;font:500 15px/1.5 var(--serif);letter-spacing:-.01em}
+  .definition-card .def-quote em{color:var(--accent);font-style:italic}
+  .definition-card .def-note{margin:8px 0 0;color:var(--muted);font-size:9px;line-height:1.5}
+  .def-formula{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed #e3e7ea}
+  .def-part{padding:4px 6px;border-radius:4px;font:7.5px var(--mono);letter-spacing:.03em;text-transform:uppercase}
+  .def-part.ret{background:var(--accent-soft);color:var(--accent)}
+  .def-part.aug{background:#eef1f3;color:#56646f}
+  .def-part.gen{background:var(--warm-soft);color:var(--warm)}
+  .def-eq{color:#a3adb8;font:9px var(--mono)}
+  .analogy{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .exam-card{padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff;display:flex;flex-direction:column;gap:6px}
+  .exam-card.open{border-color:#bfe2dd;background:linear-gradient(180deg,#fff,var(--accent-soft))}
+  .exam-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .exam-top b{font-size:9.5px}
+  .exam-top .chip{font-size:6.5px;padding:2px 4px}
+  .exam-paper{display:flex;flex-direction:column;gap:3px;padding:7px;border:1px solid var(--line);border-radius:5px;background:#fbfcfc}
+  .exam-paper i{height:3px;border-radius:9px;background:#e5e9ed}
+  .exam-paper i.short{width:62%}
+  .exam-card.open .exam-paper i.hl{background:#a9dcd4}
+  .exam-card .exam-note{margin:0;color:var(--muted);font-size:7.5px;line-height:1.45}
+  .exam-card.open .exam-note{color:#0a4f49}
+  .exam-stamp{margin-top:auto;color:#a3adb8;font:6.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+  .exam-card.open .exam-stamp{color:var(--accent)}
+
+  /* ---------- at a glance ---------- */
+  .glance{display:flex;align-items:stretch}
+  .glance-step{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding:11px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .glance-step .gs-num{color:var(--accent);font:7.5px var(--mono);letter-spacing:.06em}
+  .glance-step h3{margin:0;font-size:11px;letter-spacing:-.01em}
+  .glance-step p{margin:0;color:var(--muted);font-size:8px;line-height:1.4}
+  .glance-step.retrieve{background:var(--accent-soft);border-color:#c6e6e2}
+  .glance-step.generate{background:var(--rail);border-color:#2a3d4e}
+  .glance-step.generate .gs-num{color:#7fd6c8}
+  .glance-step.generate h3{color:#eef4f8}
+  .glance-step.generate p{color:#8ba0b4}
+  .glance-step.dark{background:var(--rail);border-color:#2a3d4e}
+  .glance-step.dark .gs-num{color:#7fd6c8}
+  .glance-step.dark h3{color:#eef4f8}
+  .glance-step.dark p{color:#8ba0b4}
+  .glance-arrow{flex:none;width:19px;display:grid;place-items:center;color:#a3b0bc;font-size:11px}
+  .kb-source{display:flex;align-items:center;justify-content:center;gap:7px;width:fit-content;margin:9px auto 0;padding:6px 10px;border:1px dashed #c7d2da;border-radius:7px;background:rgba(255,255,255,.65);color:#5c6a78;font-size:8px}
+  .kb-source b{color:#2c3a47;font-weight:650}
+  .kb-source .kb-i{color:var(--accent)}
+
+  /* ---------- process one-pager ---------- */
+  .process-board{display:flex;flex-direction:column;gap:7px}
+  .lane{padding:10px 11px 11px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .lane.offline{background:linear-gradient(180deg,#fffdf9,#fff)}
+  .lane-head{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+  .lane-tag{padding:2px 5px;border-radius:3px;font:7.5px var(--mono);letter-spacing:.07em;text-transform:uppercase}
+  .lane.offline .lane-tag{background:var(--warm-soft);color:var(--warm)}
+  .lane.online .lane-tag{background:var(--accent-soft);color:var(--accent)}
+  .lane-head b{font-size:9.5px;letter-spacing:-.005em}
+  .lane-head span{margin-left:auto;color:var(--muted);font-size:8.5px}
+  .lane-flow{display:flex;align-items:stretch}
+  .lane-step{flex:1;min-width:0;padding:8px 9px;border:1px solid #e9edf0;border-radius:6px;background:#fff}
+  .lane.offline .lane-step{background:#fffcf8}
+  .lane-step .ls-top{display:flex;align-items:center;gap:4px}
+  .lane-step .ls-n{color:#9aa6b1;font:7.5px var(--mono)}
+  .lane-step b{display:block;margin-top:1px;font-size:9.5px;letter-spacing:-.005em}
+  .lane-step p{margin:2px 0 0;color:var(--muted);font-size:8px;line-height:1.4}
+  .lane-step.optional{border-style:dashed}
+  .lane-step.optional b::after{content:" optional";color:#a3adb8;font:7px var(--mono);letter-spacing:.02em}
+  .lane-arrow{flex:none;width:13px;display:grid;place-items:center;color:#b6c0c9;font-size:9px}
+  .process-foot{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .process-note{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#5c6a78;font:8px var(--mono)}
+  .process-note b{color:var(--accent);font-weight:650}
+
+  /* ---------- components ---------- */
+  .component-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .component-card{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  .component-icon{width:26px;height:26px;flex:none;border-radius:7px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+  .component-card.warm .component-icon{background:var(--warm-soft);color:var(--warm)}
+  .component-card.violet .component-icon{background:var(--violet-soft);color:var(--violet)}
+  .component-card .role{color:var(--accent);font:6.5px var(--mono);letter-spacing:.07em;text-transform:uppercase}
+  .component-card h3{margin:0;font-size:10.5px;letter-spacing:-.005em}
+  .component-card p{margin:0;color:var(--muted);font-size:8px;line-height:1.45}
+  .component-card .examples{display:flex;flex-wrap:wrap;gap:3px;margin-top:auto;padding-top:3px}
+  .example-tag{padding:2px 4px;border-radius:3px;background:#f3f5f6;color:#5c6a78;font:6.5px var(--mono)}
+  /* ---------- chunking ---------- */
+  .strategy-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .strategy{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .strategy h4{margin:0;font-size:9.5px}
+  .strategy p{margin:3px 0 0;color:var(--muted);font-size:7.5px;line-height:1.45}
+  .strategy .viz{display:flex;gap:2px;height:18px;margin:6px 0 4px;align-items:stretch}
+  .strategy .viz i{flex:1;border-radius:2px;background:#dce6e4}
+  .strategy .viz.fixed i{background:var(--accent-soft)}
+  .strategy .viz.fixed i:nth-child(2n){background:#b9ddd7}
+  .strategy .viz.recursive i:nth-child(2){flex:1.6;background:#a9d8d1}
+  .strategy .viz.semantic i:nth-child(1){background:#e7d7c2}
+  .strategy .viz.semantic i:nth-child(2){background:#cfe5e1}
+  .strategy .viz.semantic i:nth-child(3){background:#e7d7c2}
+  .strategy .viz.semantic i:nth-child(4){background:#cfe5e1}
+  .strategy .viz.overlap i{position:relative}
+  .strategy .viz.overlap i:nth-child(2){margin-left:-6px;background:#b9ddd7}
+  .strategy .viz.overlap i:nth-child(3){margin-left:-6px;background:#a9d8d1}
+  .strategy .verdict-line{font:6.5px var(--mono);letter-spacing:.02em;color:#8a96a2}
+  .tradeoff{display:grid;grid-template-columns:1.1fr auto 1.1fr;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .pole b{display:block;font-size:8.5px}
+  .pole span{display:block;color:var(--muted);font-size:7.5px;margin-top:1px}
+  .pole.right{text-align:right}
+  .tradeoff .slider{position:relative;width:130px;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--accent),#d7e0e6,var(--warm))}
+  .tradeoff .slider::after{content:"";position:absolute;left:50%;top:-4px;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;background:#fff;transform:translateX(-50%)}
+  .defaults{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:8px;color:#5c6a78}
+  .defaults b{color:var(--accent);font:7px var(--mono);letter-spacing:.04em;text-transform:uppercase}
+
+  /* ---------- retrieval ---------- */
+  .retrieval-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .retrieval-card{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .retrieval-card.hybrid{border-color:#c6e6e2;background:var(--accent-soft)}
+  .retrieval-card .rc-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
+  .retrieval-card h3{margin:0;font-size:9.5px}
+  .retrieval-card p{margin:0;color:var(--muted);font-size:7.5px;line-height:1.45}
+  .retrieval-card .best{margin-top:auto;padding-top:2px;color:var(--accent);font:6.5px var(--mono);letter-spacing:.03em}
+  .rerank-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 9px;border:1px dashed #c7d2da;border-radius:7px;background:rgba(255,255,255,.65);color:#5c6a78;font-size:7.5px}
+  .rerank-strip b{padding:2px 4px;border-radius:3px;background:var(--warm-soft);color:var(--warm);font:6.5px var(--mono);letter-spacing:.04em;text-transform:uppercase}
+  .rerank-strip .rr-arrow{color:#a3b0bc}
+
+  /* ---------- advanced ---------- */
+  .advanced-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .adv-card{display:flex;align-items:flex-start;gap:7px;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:#fff}
+  .adv-num{flex:none;width:16px;height:16px;border-radius:4px;display:grid;place-items:center;background:#f1f4f6;color:#5c6a78;font:6.5px var(--mono)}
+  .adv-card h4{margin:0 0 1px;font-size:9px}
+  .adv-card p{margin:0;color:var(--muted);font-size:7.5px;line-height:1.4}
+  .adv-card.hot{border-color:#c6e6e2;background:var(--accent-soft)}
+
+  /* ---------- comparison ---------- */
+  .compare{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:8.5px}
+  .compare th,.compare td{padding:6px 9px;text-align:left;vertical-align:top;border-top:1px solid #edf0f2}
+  .compare thead th{border-top:0;background:#f7f9fa;color:#5c6a78;font:7px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+  .compare tbody th{width:24%;color:#5c6a78;font-weight:600}
+  .compare td.rag{background:rgba(228,242,240,.45)}
+  .compare td.ft{background:rgba(248,236,220,.35)}
+  .compare .win{color:#26333f;font-weight:650}
+  .compare .na{color:#a3adb8}
+
+  /* ---------- evaluation ---------- */
+  .eval-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .eval-card{display:flex;flex-direction:column;gap:3px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .eval-card .metric{color:var(--accent);font:600 16px/1 var(--serif);letter-spacing:-.02em}
+  .eval-card h4{margin:0;font-size:9px}
+  .eval-card p{margin:0;color:var(--muted);font-size:7.5px;line-height:1.4}
+  .eval-card .check{margin-top:auto;padding-top:2px;color:var(--green);font:6.5px var(--mono)}
+  .eval-loop{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 9px;border:1px dashed #c7d2da;border-radius:7px;background:rgba(255,255,255,.65);color:#5c6a78;font:7.5px var(--mono)}
+
+  /* ---------- risks ---------- */
+  .risk-list{overflow:hidden;border:1px solid var(--line);border-radius:9px;background:#fff}
+  .risk-head,.risk-row{display:grid;grid-template-columns:.95fr 1.3fr 1.1fr;gap:8px;padding:6px 9px}
+  .risk-head{background:#f7f9fa;color:#8a96a2;font:6.5px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+  .risk-row{border-top:1px solid #edf0f2;font-size:8px;line-height:1.4}
+  .risk-name{display:flex;align-items:flex-start;gap:5px;color:#2c3a47;font-weight:650}
+  .risk-name i{width:4px;height:4px;flex:none;margin-top:4px;border-radius:1px;background:var(--warm)}
+  .risk-row .sym{color:var(--muted)}
+  .risk-row .fix{color:#0a4f49}
+
+  /* ---------- use cases ---------- */
+  .usecase-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+  .usecase{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .uc-icon{width:24px;height:24px;flex:none;border-radius:6px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+  .usecase h3{margin:0 0 1px;font-size:9.5px}
+  .usecase p{margin:0;color:var(--muted);font-size:7.5px;line-height:1.4}
+  .usecase .why{display:block;margin-top:2px;color:var(--accent);font:6.5px var(--mono)}
+
+  /* ---------- architecture ---------- */
+  .arch-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:10px;align-items:start}
+  .code-card{overflow:hidden;padding:10px 11px;border:1px solid #2a3d4e;border-radius:9px;background:var(--rail);color:#cdd9e4;font:7.5px/1.7 var(--mono)}
+  .code-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;color:#7f94a8;font:6.5px var(--mono);letter-spacing:.05em;text-transform:uppercase}
+  .code-head i{display:flex;gap:3px}
+  .code-head i b{width:5px;height:5px;border-radius:50%;background:#3d5366;display:block}
+  .code-card .c-key{color:#7fd6c8}
+  .code-card .c-str{color:#e2b97d}
+  .code-card .c-cm{color:#6d8296}
+  .arch-side{display:flex;flex-direction:column;gap:6px}
+  .arch-card{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .arch-card h4{margin:0 0 2px;font-size:9px}
+  .arch-card p{margin:0;color:var(--muted);font-size:7.5px;line-height:1.4}
+  .stack-pills{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+  .stack-pill{padding:2px 4px;border-radius:3px;background:#f3f5f6;color:#5c6a78;font:6.5px var(--mono)}
+
+  /* ---------- takeaways ---------- */
+  .takeaways{display:grid;grid-template-columns:1.15fr .85fr;gap:10px;align-items:start}
+  .takeaway-list{display:flex;flex-direction:column;gap:5px}
+  .takeaway{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:#47535f;font-size:8.5px;line-height:1.45}
+  .takeaway .tk{flex:none;width:15px;height:15px;border-radius:4px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:6.5px var(--mono)}
+  .takeaway b{color:#26333f;font-weight:650}
+  .next-card{padding:11px;border:1px solid #c6e6e2;border-radius:9px;background:linear-gradient(160deg,#fff,var(--accent-soft))}
+  .next-card h4{margin:0 0 5px;font-size:10px}
+  .next-step{display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-top:1px dashed #cfe3df;color:#41505c;font-size:7.5px;line-height:1.4}
+  .next-step:first-of-type{border-top:0}
+  .next-step .ns{flex:none;color:var(--accent);font:6.5px var(--mono)}
+
+  /* ---------- references ---------- */
+  .ref-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:12px;align-items:start}
+  .refs{display:flex;flex-direction:column;gap:5px}
+  .ref{display:flex;gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);font-size:7.5px;line-height:1.4}
+  .ref .rn{flex:none;color:var(--accent);font:6.5px var(--mono)}
+  .ref b{color:#2c3a47;font-weight:600}
+  .ref a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(14,107,99,.25)}
+  .qa-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:14px;border-radius:10px;background:var(--rail);color:#e9f0f5}
+  .qa-card::after{content:"";position:absolute;width:180px;height:180px;right:-70px;top:-80px;border-radius:50%;background:radial-gradient(circle,rgba(79,195,177,.24),transparent 70%)}
+  .qa-card h3{position:relative;margin:0;font:500 26px/1 var(--serif);letter-spacing:-.02em}
+  .qa-card p{position:relative;margin:0;color:#93a6b7;font-size:8px;line-height:1.5}
+  .qa-card .qa-foot{position:relative;margin-top:5px;padding-top:6px;border-top:1px solid rgba(255,255,255,.1);color:#7f94a8;font:6.5px var(--mono);letter-spacing:.03em}
+
+  /* ---------- presentation scale ---------- */
+  @media screen and (min-width:921px){
+    .slide:not(.cover) .slide-inner{zoom:1.13}
+  }
+  @media screen and (min-width:1280px) and (min-height:820px){
+    .slide:not(.cover) .slide-inner{zoom:1.24}
+  }
+  @media screen and (min-width:1600px) and (min-height:850px){
+    .slide:not(.cover) .slide-inner{zoom:1.34}
+  }
+  @media screen and (min-width:1900px) and (min-height:1000px){
+    .slide:not(.cover) .slide-inner{zoom:1.46}
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width:1100px){
+    .deck{grid-template-columns:232px minmax(0,1fr)}
+    .rail{padding:18px 12px 14px}
+    .cover-frame{grid-template-columns:1fr .82fr;gap:24px}
+    .flow-node span{display:none}
+  }
+  @media (max-width:920px){
+    .deck{grid-template-columns:1fr}
+    .rail{display:none}
+    .stage{padding:12px 12px 10px}
+    .slide{padding:24px;border-radius:14px}
+    .cover-art{display:none}
+    .cover-frame{grid-template-columns:1fr;min-height:auto}
+    .cover .lead{max-width:60ch}
+    .timeline{grid-template-columns:repeat(3,1fr);row-gap:14px}
+    .tl-step:nth-child(3)::before,.tl-step:last-child::before{display:none}
+    .stats{grid-template-columns:repeat(3,1fr)}
+  }
+  @media (max-width:720px){
+    .stage{gap:8px;padding:10px 10px 8px}
+    .slide{padding:20px 18px;border-radius:12px}
+    .slide-inner{gap:16px}
+    .flow-board{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .flow-arrow{display:none}
+    .flow-node span{display:block}
+    .cast,.fingerprint,.chunk-lab,.embed-lab,.store-grid,.retrieve-grid,.answer-grid,.definition-grid,.arch-grid,.takeaways,.ref-grid{grid-template-columns:1fr}
+    .problem-grid,.component-grid,.strategy-grid,.retrieval-grid,.eval-grid,.advanced-grid,.usecase-grid{grid-template-columns:1fr 1fr}
+    .shelf-grid{grid-template-columns:1fr}
+    .plus-sep{height:22px;transform:rotate(90deg)}
+    .specs,.embed-facts{grid-template-columns:1fr 1fr}
+    .glance{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .glance-arrow{display:none}
+    .lane-flow{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+    .lane-arrow{display:none}
+    .compare{font-size:7.5px}
+    .compare th,.compare td{padding:5px 6px}
+    .risk-head,.risk-row{grid-template-columns:1fr 1.2fr 1fr;font-size:7px}
+    .tradeoff{grid-template-columns:1fr;gap:5px}
+    .tradeoff .slider{width:100%}
+    .pole.right{text-align:left}
+    .exam-card{padding:8px}
+    .result{grid-template-columns:1fr 44px 56px}
+    .cta{flex-direction:column;align-items:flex-start;gap:10px}
+    .nav-btn span,.kbd-hint{display:none}
+    .counter{font-size:9px}
+    .timeline{grid-template-columns:1fr 1fr}
+    .tl-step::before{display:none}
+    .stats{grid-template-columns:1fr 1fr}
+    .topbar{font-size:8.5px}
+  }
+  @media (max-height:820px) and (min-width:921px){
+    .rail{gap:13px;padding:16px 12px 12px}
+    .rail-foot{display:none}
+    .step{padding:5px 8px}
+    .step .step-t{font-size:10.5px}
+    .brand-mark{width:34px;height:34px}
+    .brand-text small{font-size:8.5px}
+  }
+  @media (max-height:720px) and (min-width:921px){
+    .stage{padding-top:10px}
+    .slide{padding:24px 30px}
+    .slide-inner{gap:14px}
+    .cover .lead{margin-top:12px}
+    .cover-hint{display:none}
+    .lead{font-size:13px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-delay:0ms!important;transition-duration:.001ms!important}
+  }
+
+  /* ---------- print (keep last: must override responsive print-size queries) ---------- */
+  @media print{
+    @page{size:13.333in 7.5in;margin:0}
+    html,body{height:auto;overflow:visible;background:#fff}
+    body::before,.rail,.topbar,.progress,.controls,.float-chip{display:none!important}
+    .deck{display:block;height:auto;background:#fff}
+    .stage{display:block;padding:0!important}
+    .slides{display:block;position:static}
+    .slide{position:relative!important;inset:auto!important;display:block!important;width:13.333in;height:7.5in;min-height:7.5in;padding:.42in .5in!important;border:0;border-radius:0;box-shadow:none;overflow:hidden;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;opacity:1!important;transform:none!important;animation:none!important;background-color:#f5f6f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .slide:last-child{break-after:auto!important;page-break-after:auto!important}
+    .slide-inner{min-height:100%;zoom:1.15!important;gap:20px}
+    .cover-hint{display:flex!important}
+    .slide .lead{font-size:14.5px}
+    .slide .rv{opacity:1!important;transform:none!important;animation:none!important}
+    .slide *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+  <aside class="rail">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>
+      </span>
+      <span class="brand-text"><b>RAG Field Guide</b><small>Knowledge Chat</small></span>
+    </div>
+    <div class="rail-rule"></div>
+    <p class="rail-label">Contents</p>
+    <nav class="steps" id="stepNav" aria-label="Slides"></nav>
+    <div class="rail-foot">
+      <div class="rail-live"><span class="status-dot"></span> 16 slides · 8 min</div>
+      <p>Why RAG exists, how the pipeline works, and how to evaluate it.</p>
+      <div class="rail-keys"><kbd>←</kbd><kbd>→</kbd> navigate <span style="margin-left:auto">P</span> print</div>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <header class="topbar">
+      <div class="top-left"><span class="status-dot"></span><span id="chapterLabel">Overview</span></div>
+      <div class="top-right">
+        <span class="counter" id="counter">01 / 16</span>
+        <button class="icon-btn" id="printBtn" aria-label="Save as PDF" title="Save as PDF">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        </button>
+        <button class="icon-btn" id="presentBtn" aria-label="Toggle fullscreen" title="Fullscreen">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="progress"><i id="progressBar"></i></div>
+    <div class="slides" id="slides">
+      <section class="slide cover is-active" data-label="Overview" data-chapter="Overview" aria-hidden="false">
+        <div class="slide-inner cover-frame">
+          <div class="cover-copy">
+            <div class="kicker rv" style="--i:0">RAG · Field guide</div>
+            <h1 class="display rv" style="--i:1">Retrieval-<br>Augmented<br><em>Generation</em>.</h1>
+            <p class="lead rv" style="--i:2">Why plain LLMs fall short, how retrieval fixes it, and how to build a pipeline that answers with evidence — not guesses.</p>
+            <div class="pill-row rv" style="--i:3">
+              <span class="pill"><i class="live-dot"></i> 16 slides</span>
+              <span class="pill">Index → Retrieve → Generate</span>
+              <span class="pill">Cited by design</span>
+            </div>
+            <div class="cover-hint rv" style="--i:4"><kbd>→</kbd> to begin <span>·</span> <kbd>P</kbd> saves a PDF</div>
+          </div>
+          <div class="cover-art rv" style="--i:2" aria-hidden="true">
+            <div class="art-glow"></div>
+            <div class="pipe-card">
+              <div class="pipe-head"><span>The RAG loop</span><span class="pipe-live"><i></i> grounded</span></div>
+              <div class="pipe-list">
+                <div class="pipe-row"><span class="pipe-idx">01</span><div class="pipe-main"><b>Index</b><span>load, chunk, embed, store</span></div><div class="pipe-visual v-docs"><i></i><i></i><i></i></div></div>
+                <div class="pipe-row"><span class="pipe-idx">02</span><div class="pipe-main"><b>Retrieve</b><span>embed the question, rank passages</span></div><div class="pipe-visual v-score"><i></i><i></i><i></i></div></div>
+                <div class="pipe-row"><span class="pipe-idx">03</span><div class="pipe-main"><b>Augment</b><span>evidence goes into the prompt</span></div><div class="pipe-visual v-chunks"><i></i><i></i><i></i></div></div>
+                <div class="pipe-row"><span class="pipe-idx">04</span><div class="pipe-main"><b>Generate</b><span>the model writes from context</span></div><div class="pipe-visual v-vec"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+                <div class="pipe-row"><span class="pipe-idx">05</span><div class="pipe-main"><b>Cite</b><span>every claim maps to a source</span></div><div class="pipe-visual v-ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div></div>
+              </div>
+            </div>
+            <div class="float-chip one"><span class="ok">●</span> grounded</div>
+            <div class="float-chip two"><span class="badge"></span> sources attached</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="The problem" data-chapter="Why RAG" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">The problem</div>
+            <h2 class="display rv" style="--i:1">A fluent model is not a factual one.</h2>
+            <p class="lead rv" style="--i:2">LLMs are trained to produce the next plausible token. That makes them excellent writers — and unreliable witnesses.</p>
+          </div>
+          <div class="problem-grid">
+            <div class="problem-card rv" style="--i:3">
+              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A5.5 5.5 0 0 0 4 7.5c0 1.7.8 3.2 2 4.2V16h7v-4.3c1.2-1 2-2.5 2-4.2A5.5 5.5 0 0 0 9.5 2z"/><path d="M6 20h7M7 23h5"/></svg></span>
+              <h3>Hallucinations</h3>
+              <p>It generates plausible text. Plausible is not the same as true, and confidence is not evidence.</p>
+              <span class="pc-tag">fabricated facts</span>
+            </div>
+            <div class="problem-card rv" style="--i:4">
+              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+              <h3>Outdated knowledge</h3>
+              <p>Training stops at a cutoff. Yesterday's policy, price, or API change is invisible.</p>
+              <span class="pc-tag">frozen weights</span>
+            </div>
+            <div class="problem-card rv" style="--i:5">
+              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+              <h3>No private data</h3>
+              <p>Your wiki, tickets, contracts, and code were never in the training set — and should not be.</p>
+              <span class="pc-tag">closed corpus</span>
+            </div>
+            <div class="problem-card rv" style="--i:6">
+              <span class="problem-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M9 9h6M9 15h6"/></svg></span>
+              <h3>No sources</h3>
+              <p>A confident paragraph with no citation is hard to trust — and impossible to audit.</p>
+              <span class="pc-tag">unverifiable</span>
+            </div>
+          </div>
+          <div class="verdict rv" style="--i:7">
+            <span class="v-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+            <div>The failure mode: <b>confident, fluent, and unverifiable.</b> Fine-tuning style does not give the model a library card.</div>
+            <span class="v-right">RAG fixes the inputs</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="What is RAG" data-chapter="Definition" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Definition</div>
+            <h2 class="display rv" style="--i:1">Give the model an open book.</h2>
+            <p class="lead rv" style="--i:2">Retrieval-Augmented Generation finds relevant passages in your own knowledge base and places them in the prompt before the model writes a word.</p>
+          </div>
+          <div class="definition-grid">
+            <div class="definition-card rv" style="--i:3">
+              <p class="def-quote">“RAG = <em>retrieve</em> the right evidence, <em>augment</em> the prompt, then <em>generate</em> an answer grounded in it.”</p>
+              <p class="def-note">The model's weights stay frozen. Knowledge lives outside the model, so it can be updated, filtered, permissioned, and cited.</p>
+              <div class="def-formula">
+                <span class="def-part ret">Retrieve</span><span class="def-eq">+</span>
+                <span class="def-part aug">Augment</span><span class="def-eq">+</span>
+                <span class="def-part gen">Generate</span>
+                <span style="margin-left:auto;color:#8a96a2;font:7px var(--mono)">knowledge stays external</span>
+              </div>
+            </div>
+            <div class="analogy rv" style="--i:4">
+              <div class="exam-card">
+                <div class="exam-top"><b>Closed book</b><span class="chip">LLM alone</span></div>
+                <div class="exam-paper"><i></i><i></i><i class="short"></i><i></i><i class="short"></i></div>
+                <p class="exam-note">Answers from memory. Fast, but unsupported — and sometimes invented.</p>
+                <span class="exam-stamp">No notes</span>
+              </div>
+              <div class="exam-card open">
+                <div class="exam-top"><b>Open book</b><span class="chip doc">RAG</span></div>
+                <div class="exam-paper"><i></i><i class="hl"></i><i class="hl short"></i><i></i><i class="hl short"></i></div>
+                <p class="exam-note">Answers from retrieved passages. Slower, but checkable and current.</p>
+                <span class="exam-stamp">Evidence attached</span>
+              </div>
+            </div>
+          </div>
+          <div class="callout rv" style="--i:5"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><div><b>The analogy is exact:</b> retrieval chooses the pages, generation writes the answer, and citations show the page numbers.</div></div>
+        </div>
+      </section>
+      <section class="slide" data-label="At a glance" data-chapter="RAG at a glance" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">RAG at a glance</div>
+            <h2 class="display rv" style="--i:1">Five moves, one answer.</h2>
+            <p class="lead rv" style="--i:2">The whole idea fits on one line: find the evidence, put it in front of the model, then make the model show its work.</p>
+          </div>
+          <div class="glance rv" style="--i:3">
+            <div class="glance-step dark"><span class="gs-num">01 · QUESTION</span><h3>You ask</h3><p>A question in plain language, with context if needed.</p></div>
+            <div class="glance-arrow" aria-hidden="true">→</div>
+            <div class="glance-step retrieve"><span class="gs-num">02 · RETRIEVE</span><h3>Find evidence</h3><p>Search the private index for the most relevant passages.</p></div>
+            <div class="glance-arrow" aria-hidden="true">→</div>
+            <div class="glance-step"><span class="gs-num">03 · AUGMENT</span><h3>Build the brief</h3><p>Insert passages and citation rules into the prompt.</p></div>
+            <div class="glance-arrow" aria-hidden="true">→</div>
+            <div class="glance-step generate"><span class="gs-num">04 · GENERATE</span><h3>Write</h3><p>The LLM answers from the supplied evidence.</p></div>
+            <div class="glance-arrow" aria-hidden="true">→</div>
+            <div class="glance-step"><span class="gs-num">05 · ANSWER</span><h3>Cite</h3><p>A grounded answer with sources attached.</p></div>
+          </div>
+          <div class="kb-source rv" style="--i:4"><span class="kb-i"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><b>Your knowledge base</b> — documents, vectors, metadata, permissions <span style="color:#a3b0bc">→ feeds step 02</span></div>
+          <div class="callout rv" style="--i:5"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11z"/><path d="M10 21h4"/></svg></span><div><b>RAG does not change the model's memory.</b> It changes what is in front of the model at answer time. Fresh data can arrive without retraining.</div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Process" data-chapter="The process" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">The process · one page</div>
+            <h2 class="display rv" style="--i:1">Index once. Retrieve on every question.</h2>
+            <p class="lead rv" style="--i:2">Two pipelines share one embedding model. The first prepares knowledge offline; the second runs online for each question.</p>
+          </div>
+          <div class="process-board">
+            <div class="lane offline rv" style="--i:3">
+              <div class="lane-head"><span class="lane-tag">Phase 1 · indexing</span><b>Prepare knowledge</b><span>offline · run once, refresh when data changes</span></div>
+              <div class="lane-flow">
+                <div class="lane-step"><div class="ls-top"><span class="ls-n">01</span></div><b>Load &amp; clean</b><p>PDFs, pages, DBs, wikis. Strip noise; keep source, date, page.</p></div>
+                <div class="lane-arrow" aria-hidden="true">→</div>
+                <div class="lane-step"><div class="ls-top"><span class="ls-n">02</span></div><b>Chunk</b><p>Split on structure. ~300–800 tokens, 10–20% overlap.</p></div>
+                <div class="lane-arrow" aria-hidden="true">→</div>
+                <div class="lane-step"><div class="ls-top"><span class="ls-n">03</span></div><b>Embed</b><p>One vector per chunk, using the same model as queries.</p></div>
+                <div class="lane-arrow" aria-hidden="true">→</div>
+                <div class="lane-step"><div class="ls-top"><span class="ls-n">04</span></div><b>Store</b><p>Vectors + text + metadata in a vector DB; ANN index (HNSW).</p></div>
+              </div>
+            </div>
+            <div class="lane online rv" style="--i:4">
+              <div class="lane-head"><span class="lane-tag">Phases 2–3 · retrieval + generation</span><b>Answer a question</b><span>online · every request</span></div>
+              <div class="lane-flow">
+                <div class="lane-step optional"><div class="ls-top"><span class="ls-n">05</span></div><b>Query → vector</b><p>Rewrite typos / references, then embed with the same model.</p></div>
+                <div class="lane-arrow" aria-hidden="true">→</div>
+                <div class="lane-step"><div class="ls-top"><span class="ls-n">06</span></div><b>Search &amp; rank</b><p>Dense + sparse → top-k (3–10); re-rank 30 down to 5.</p></div>
+                <div class="lane-arrow" aria-hidden="true">→</div>
+                <div class="lane-step"><div class="ls-top"><span class="ls-n">07</span></div><b>Augment prompt</b><p>Insert [1]…[k] chunks + citation rules into the prompt.</p></div>
+                <div class="lane-arrow" aria-hidden="true">→</div>
+                <div class="lane-step"><div class="ls-top"><span class="ls-n">08</span></div><b>Generate &amp; cite</b><p>LLM answers from context; verify faithfulness; cite sources.</p></div>
+              </div>
+            </div>
+            <div class="process-foot rv" style="--i:5">
+              <span class="process-note"><b>same model</b> on both sides</span>
+              <span class="process-note"><b>k = 3–10</b> passages</span>
+              <span class="process-note"><b>10–20%</b> chunk overlap</span>
+              <span class="process-note"><b>re-rank</b> 30 → 5</span>
+              <span class="process-note"><b>cache</b> repeated queries</span>
+            </div>
+          </div>
+          <div class="callout rv" style="--i:6"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><div><b>The critical invariant:</b> documents and queries must be embedded by the same model. Vectors from different models live in different spaces and cannot be compared.</div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Components" data-chapter="Key components" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Key components</div>
+            <h2 class="display rv" style="--i:1">Four parts, four failure modes.</h2>
+            <p class="lead rv" style="--i:2">Each component is a quality lever. The weakest one sets the ceiling for the whole system.</p>
+          </div>
+          <div class="component-grid">
+            <div class="component-card rv" style="--i:3">
+              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M17 14l3 3-3 3"/></svg></span>
+              <span class="role">Meaning → vector</span>
+              <h3>Embedding model</h3>
+              <p>Turns text into numbers that preserve meaning. Use a multilingual model if the corpus is.</p>
+              <div class="examples"><span class="example-tag">MiniLM</span><span class="example-tag">BGE-M3</span><span class="example-tag">E5</span><span class="example-tag">text-embedding-3</span></div>
+            </div>
+            <div class="component-card warm rv" style="--i:4">
+              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
+              <span class="role">Fast similarity</span>
+              <h3>Vector database</h3>
+              <p>Stores vectors and metadata, then runs approximate nearest-neighbor search at scale.</p>
+              <div class="examples"><span class="example-tag">pgvector</span><span class="example-tag">Qdrant</span><span class="example-tag">Chroma</span><span class="example-tag">FAISS</span></div>
+            </div>
+            <div class="component-card violet rv" style="--i:5">
+              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
+              <span class="role">Find evidence</span>
+              <h3>Retriever</h3>
+              <p>Dense, sparse, or hybrid search; filters by metadata; optionally re-ranks candidates.</p>
+              <div class="examples"><span class="example-tag">BM25</span><span class="example-tag">hybrid</span><span class="example-tag">cross-encoder</span></div>
+            </div>
+            <div class="component-card rv" style="--i:6">
+              <span class="component-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+              <span class="role">Write the answer</span>
+              <h3>LLM</h3>
+              <p>Reads the assembled context and produces a grounded, cited response. It is the last mile.</p>
+              <div class="examples"><span class="example-tag">GPT</span><span class="example-tag">Claude</span><span class="example-tag">Llama</span><span class="example-tag">Mistral</span></div>
+            </div>
+          </div>
+          <div class="callout rv" style="--i:7"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span><div><b>If retrieval returns the wrong passage, the best LLM cannot save the answer.</b> Garbage in, confident garbage out.</div></div>
+        </div>
+      </section>
+      <section class="slide" data-label="Chunking" data-chapter="Chunking" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Chunking</div>
+            <h2 class="display rv" style="--i:1">The retrieval unit decides what can be found.</h2>
+            <p class="lead rv" style="--i:2">Documents are too long to embed whole and too vague as one vector. Chunking is the design decision with the biggest first-order impact.</p>
+          </div>
+          <div class="strategy-grid">
+            <div class="strategy rv" style="--i:3">
+              <h4>Fixed-size</h4>
+              <div class="viz fixed"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <p>Split every N tokens. Simple and predictable, but can cut a sentence mid-thought.</p>
+              <span class="verdict-line">fast baseline</span>
+            </div>
+            <div class="strategy rv" style="--i:4">
+              <h4>Recursive</h4>
+              <div class="viz recursive"><i></i><i></i><i></i><i></i><i></i></div>
+              <p>Split by section, then paragraph, then sentence — preserving the document's structure.</p>
+              <span class="verdict-line">safe default</span>
+            </div>
+            <div class="strategy rv" style="--i:5">
+              <h4>Semantic</h4>
+              <div class="viz semantic"><i></i><i></i><i></i><i></i><i></i></div>
+              <p>Split where the topic shifts, using embedding distance between adjacent sentences.</p>
+              <span class="verdict-line">higher cost</span>
+            </div>
+            <div class="strategy rv" style="--i:6">
+              <h4>Overlap</h4>
+              <div class="viz overlap"><i></i><i></i><i></i><i></i></div>
+              <p>Carry 10–20% of the previous chunk into the next so boundaries do not lose context.</p>
+              <span class="verdict-line">protects edges</span>
+            </div>
+          </div>
+          <div class="tradeoff rv" style="--i:7">
+            <div class="pole"><b>Small chunks</b><span>precise matches · less context</span></div>
+            <div class="slider" role="presentation"></div>
+            <div class="pole right"><b>Large chunks</b><span>more context · noisier matches</span></div>
+          </div>
+          <div class="defaults rv" style="--i:8"><b>Start here</b><span class="chip">300–800 tokens</span><span class="chip">10–20% overlap</span><span class="chip">keep headings + metadata</span><span style="color:#8a96a2">evaluate before tuning further</span></div>
+          <div class="callout rv" style="--i:9"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12a3 3 0 0 0 3 3h12"/><path d="M18 12l3 3-3 3"/><path d="M6 3L3 6l3 3"/></svg></span><div><b>Chunk for the question, not the document.</b> If a reader needs three surrounding paragraphs for a chunk to make sense, it is too small — or the metadata is missing.</div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Retrieval" data-chapter="Retrieval techniques" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Retrieval techniques</div>
+            <h2 class="display rv" style="--i:1">Semantics find it. Keywords pin it.</h2>
+            <p class="lead rv" style="--i:2">Dense search handles paraphrases; BM25 handles exact names and codes. Production systems usually combine both — then re-rank the shortlist.</p>
+          </div>
+          <div class="retrieval-grid">
+            <div class="retrieval-card rv" style="--i:3">
+              <div class="rc-top"><h3>Dense</h3><span class="chip doc">vectors</span></div>
+              <p>Embeddings + cosine similarity. Finds meaning even when the words differ.</p>
+              <span class="best">best for natural questions</span>
+            </div>
+            <div class="retrieval-card rv" style="--i:4">
+              <div class="rc-top"><h3>Sparse · BM25</h3><span class="chip">terms</span></div>
+              <p>Term matching with IDF weighting. Strong on names, SKUs, statutes, error codes.</p>
+              <span class="best">best for exact terms</span>
+            </div>
+            <div class="retrieval-card hybrid rv" style="--i:5">
+              <div class="rc-top"><h3>Hybrid</h3><span class="chip doc">fusion</span></div>
+              <p>Combine dense + sparse scores. Usually the best default for real-world corpora.</p>
+              <span class="best">best overall recall</span>
+            </div>
+            <div class="retrieval-card rv" style="--i:6">
+              <div class="rc-top"><h3>Re-ranking</h3><span class="chip rule">precision</span></div>
+              <p>A cross-encoder scores each query–chunk pair. Retrieve 30, keep the best 5.</p>
+              <span class="best">best precision lift</span>
+            </div>
+          </div>
+          <div class="rerank-strip rv" style="--i:7">
+            <b>Pipeline</b><span>Query</span><span class="rr-arrow">→</span><span>Dense + BM25</span><span class="rr-arrow">→</span><span>Hybrid fusion</span><span class="rr-arrow">→</span><span>Top 30</span><span class="rr-arrow">→</span><span>Cross-encoder</span><span class="rr-arrow">→</span><span>Top 5 → prompt</span>
+            <span style="margin-left:auto" class="chip">metadata filters · tenant · date</span>
+          </div>
+          <div class="callout rv" style="--i:8"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><div><b>Measure retrieval separately from generation.</b> If the right chunk is not in the top-k, no prompt can fix the answer.</div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Advanced RAG" data-chapter="Advanced RAG" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Advanced RAG</div>
+            <h2 class="display rv" style="--i:1">Add complexity only after you measure a failure.</h2>
+            <p class="lead rv" style="--i:2">These are targeted fixes, not a maturity checklist. Each one adds latency, cost, or moving parts — earn it with evidence.</p>
+          </div>
+          <div class="advanced-grid">
+            <div class="adv-card hot rv" style="--i:3"><span class="adv-num">01</span><div><h4>Query rewriting</h4><p>Resolve references, typos, and abbreviations before retrieval.</p></div></div>
+            <div class="adv-card hot rv" style="--i:4"><span class="adv-num">02</span><div><h4>HyDE</h4><p>Embed a hypothetical answer instead of a short, sparse question.</p></div></div>
+            <div class="adv-card rv" style="--i:5"><span class="adv-num">03</span><div><h4>Multi-query</h4><p>Generate several variants and merge their retrieved candidates.</p></div></div>
+            <div class="adv-card rv" style="--i:6"><span class="adv-num">04</span><div><h4>Parent–child chunks</h4><p>Match small chunks precisely; return the larger parent for context.</p></div></div>
+            <div class="adv-card rv" style="--i:7"><span class="adv-num">05</span><div><h4>Agentic RAG</h4><p>The model chooses tools, sources, and follow-up searches.</p></div></div>
+            <div class="adv-card rv" style="--i:8"><span class="adv-num">06</span><div><h4>GraphRAG</h4><p>Traverse entities and relationships for multi-hop questions.</p></div></div>
+          </div>
+          <div class="callout rv" style="--i:9"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><div><b>A golden set of 50 real questions will tell you more than any architecture diagram.</b> Fix the failure you can measure, then stop.</div></div>
+        </div>
+      </section>
+      <section class="slide" data-label="vs fine-tuning" data-chapter="RAG vs fine-tuning" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">RAG vs fine-tuning</div>
+            <h2 class="display rv" style="--i:1">Facts or behavior? Usually both.</h2>
+            <p class="lead rv" style="--i:2">They solve different problems. RAG adds knowledge at answer time; fine-tuning changes how the model behaves.</p>
+          </div>
+          <table class="compare rv" style="--i:3">
+            <thead><tr><th>Dimension</th><th>RAG</th><th>Fine-tuning</th></tr></thead>
+            <tbody>
+              <tr><th>What it adds</th><td class="rag">External, current knowledge</td><td class="ft">Style, format, task behavior</td></tr>
+              <tr><th>Data freshness</th><td class="rag">Update the index in minutes</td><td class="ft">Retrain over hours or days</td></tr>
+              <tr><th>Private data</th><td class="rag">Yes, with document-level permissions</td><td class="ft">Baked into weights — harder to govern</td></tr>
+              <tr><th>Citations</th><td class="rag win">Native — sources are retrieved</td><td class="ft">No — behavior only</td></tr>
+              <tr><th>Cost to change</th><td class="rag">Low: re-index new documents</td><td class="ft">High: GPUs + a fresh evaluation</td></tr>
+              <tr><th>Best for</th><td class="rag win">Policies, docs, support, code</td><td class="ft">Tone, classification, structure</td></tr>
+            </tbody>
+          </table>
+          <div class="verdict rv" style="--i:4">
+            <span class="v-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+            <div><b>Use RAG for facts. Fine-tune for behavior.</b> Combine them when the answer must be grounded and on-brand.</div>
+            <span class="v-right">most production systems use both</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Evaluation" data-chapter="Evaluation" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Evaluation</div>
+            <h2 class="display rv" style="--i:1">Measure retrieval and generation separately.</h2>
+            <p class="lead rv" style="--i:2">A wrong answer can come from a missing chunk or from a careless model. Score both stages or you will optimize the wrong one.</p>
+          </div>
+          <div class="eval-grid">
+            <div class="eval-card rv" style="--i:3">
+              <span class="chip doc" style="width:fit-content">rank</span>
+              <h4>Context precision</h4>
+              <p>Of the passages retrieved, how many are actually relevant? Noise wastes tokens.</p>
+              <span class="check">rank-aware</span>
+            </div>
+            <div class="eval-card rv" style="--i:4">
+              <span class="chip" style="width:fit-content">coverage</span>
+              <h4>Context recall</h4>
+              <p>Did retrieval return every passage needed to answer the question?</p>
+              <span class="check">against gold sources</span>
+            </div>
+            <div class="eval-card rv" style="--i:5">
+              <span class="chip rule" style="width:fit-content">grounding</span>
+              <h4>Faithfulness</h4>
+              <p>Is every claim in the answer supported by the retrieved context?</p>
+              <span class="check">citation check</span>
+            </div>
+            <div class="eval-card rv" style="--i:6">
+              <span class="chip mem" style="width:fit-content">fit</span>
+              <h4>Answer relevance</h4>
+              <p>Does the answer address the question that was actually asked?</p>
+              <span class="check">human or LLM judge</span>
+            </div>
+          </div>
+          <div class="eval-loop rv" style="--i:7"><b style="color:var(--accent)">Loop</b><span>Golden questions</span><span>→</span><span>Run pipeline</span><span>→</span><span>Score</span><span>→</span><span>Inspect failures</span><span>→</span><span>Fix chunking / retrieval / prompt</span><span>→</span><span style="color:var(--accent)">repeat</span></div>
+          <div class="store-foot rv" style="--i:8"><span class="chip">RAGAS</span><span class="chip">TruLens</span><span class="chip">LLM-as-judge</span><span class="chip">human review</span><span style="align-self:center;color:#8a96a2;font:7.5px var(--mono)">track the same golden set in CI</span></div>
+          <div class="callout rv" style="--i:9"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><div><b>A prompt change that improves one demo can silently break ten real questions.</b> A fixed golden set turns “it feels better” into a regression test.</div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Challenges" data-chapter="Challenges" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Challenges &amp; limitations</div>
+            <h2 class="display rv" style="--i:1">Where RAG pipelines break.</h2>
+            <p class="lead rv" style="--i:2">Most failures are retrieval failures, not model failures. Know the symptom before you tune the prompt.</p>
+          </div>
+          <div class="risk-list rv" style="--i:3">
+            <div class="risk-head"><span>Challenge</span><span>What you see</span><span>Mitigation</span></div>
+            <div class="risk-row"><span class="risk-name"><i></i>Bad chunking</span><span class="sym">Answers cut mid-thought; context missing.</span><span class="fix">Tune size/overlap; preserve headings.</span></div>
+            <div class="risk-row"><span class="risk-name"><i></i>Retrieval misses</span><span class="sym">The right document exists but never reaches the prompt.</span><span class="fix">Hybrid search, re-rank, raise k.</span></div>
+            <div class="risk-row"><span class="risk-name"><i></i>Latency</span><span class="sym">Embed + search + LLM adds seconds to every reply.</span><span class="fix">Cache, stream, parallelize, smaller models.</span></div>
+            <div class="risk-row"><span class="risk-name"><i></i>Cost</span><span class="sym">Long contexts and re-rankers add up quickly.</span><span class="fix">Cap top-k, batch, use cheaper embeddings.</span></div>
+            <div class="risk-row"><span class="risk-name"><i></i>Security</span><span class="sym">Cross-tenant leaks; prompt injection through documents.</span><span class="fix">ACL filters, sanitize context, isolate tenants.</span></div>
+          </div>
+          <div class="callout rv" style="--i:4"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><div><b>Instrument every stage.</b> Log the query, retrieved IDs, scores, prompt size, and final answer. Without traces, tuning is guesswork.</div></div>
+        </div>
+      </section>
+      <section class="slide" data-label="Use cases" data-chapter="Use cases" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Use cases</div>
+            <h2 class="display rv" style="--i:1">Where answers must be current, private, and cited.</h2>
+            <p class="lead rv" style="--i:2">If a wrong answer is expensive or a source is mandatory, RAG's evidence trail is the feature — not a nice-to-have.</p>
+          </div>
+          <div class="usecase-grid">
+            <div class="usecase rv" style="--i:3">
+              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 9h.01M15 9h.01M9 13h.01M15 13h.01M9 17h.01M15 17h.01"/></svg></span>
+              <div><h3>Enterprise knowledge</h3><p>Policies, onboarding, wikis, and internal documents across teams.</p><span class="why">permissions + freshness</span></div>
+            </div>
+            <div class="usecase rv" style="--i:4">
+              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+              <div><h3>Customer support</h3><p>Help center articles, macros, and resolved tickets.</p><span class="why">deflect + cite</span></div>
+            </div>
+            <div class="usecase rv" style="--i:5">
+              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span>
+              <div><h3>Legal &amp; medical search</h3><p>Case law, contracts, clinical guidelines, and research notes.</p><span class="why">traceability is mandatory</span></div>
+            </div>
+            <div class="usecase rv" style="--i:6">
+              <span class="uc-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></span>
+              <div><h3>Code assistants</h3><p>Repositories, API docs, issues, and runbooks.</p><span class="why">version-aware retrieval</span></div>
+            </div>
+          </div>
+          <div class="callout rv" style="--i:7"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11z"/><path d="M10 21h4"/></svg></span><div><b>The common thread:</b> the answer changes often, lives behind permissions, or must be auditable. That is RAG's home turf — not open-ended chit-chat.</div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Architecture" data-chapter="Architecture example" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Architecture example</div>
+            <h2 class="display rv" style="--i:1">A small pipeline you can build today.</h2>
+            <p class="lead rv" style="--i:2">A typical stack: LangChain or LlamaIndex for orchestration, an embedding model, a vector store, and an LLM.</p>
+          </div>
+          <div class="arch-grid">
+            <div class="code-card rv" style="--i:3">
+              <div class="code-head"><span>LangChain + Chroma · sketch</span><i><b></b><b></b><b></b></i></div>
+              <div style="white-space:pre;overflow-x:auto"><span class="c-cm"># index</span>
+docs   = loader.load()
+chunks = splitter.split_documents(docs)
+db     = Chroma.from_documents(chunks, embed)
+
+<span class="c-cm"># retrieve + generate</span>
+hits   = db.similarity_search(q, k=<span class="c-str">8</span>)
+ctx    = "\n\n".join(d.page_content for d in hits)
+prompt = template.format(context=ctx, question=q)
+answer = llm.invoke(prompt)  <span class="c-cm"># cite [1]..[k]</span></div>
+            </div>
+            <div class="arch-side">
+              <div class="arch-card rv" style="--i:4">
+                <h4>Swap the parts</h4>
+                <p>Any loader, splitter, embedder, store, or LLM can be replaced. Keep the interfaces boring.</p>
+                <div class="stack-pills"><span class="stack-pill">LangChain</span><span class="stack-pill">LlamaIndex</span><span class="stack-pill">Chroma</span><span class="stack-pill">pgvector</span><span class="stack-pill">Qdrant</span></div>
+              </div>
+              <div class="arch-card rv" style="--i:5">
+                <h4>This site's variant</h4>
+                <p>Transformers.js MiniLM + IndexedDB + OpenRouter — browser-native, 384-d, no vector server.</p>
+                <div class="stack-pills"><span class="stack-pill">Transformers.js</span><span class="stack-pill">IndexedDB</span><span class="stack-pill">MiniLM</span></div>
+              </div>
+              <div class="arch-card rv" style="--i:6">
+                <h4>Minimum viable RAG</h4>
+                <p>Load → chunk → embed → store → retrieve → prompt → cite. Ship that before adding agents.</p>
+              </div>
+            </div>
+          </div>
+          <div class="callout rv" style="--i:7"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><div><b>Start with 100 documents and 20 real questions.</b> Measure retrieval before you scale the stack — architecture is cheap, relevance is not.</div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="Takeaways" data-chapter="Conclusion" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">Conclusion</div>
+            <h2 class="display rv" style="--i:1">RAG is an evidence pipeline.</h2>
+            <p class="lead rv" style="--i:2">The model is the last mile. Most of the work — and most of the quality — happens before generation.</p>
+          </div>
+          <div class="takeaways">
+            <div class="takeaway-list">
+              <div class="takeaway rv" style="--i:3"><span class="tk">01</span><div><b>Retrieval quality sets the ceiling.</b> The right passage beats a better prompt.</div></div>
+              <div class="takeaway rv" style="--i:4"><span class="tk">02</span><div><b>Chunk for the question.</b> Structure-aware, overlapping, with metadata attached.</div></div>
+              <div class="takeaway rv" style="--i:5"><span class="tk">03</span><div><b>Use one embedding model.</b> Documents and queries must share a vector space.</div></div>
+              <div class="takeaway rv" style="--i:6"><span class="tk">04</span><div><b>Measure both stages.</b> Context precision/recall, faithfulness, answer relevance.</div></div>
+              <div class="takeaway rv" style="--i:7"><span class="tk">05</span><div><b>Cite everything.</b> Sources turn a plausible answer into a verifiable one.</div></div>
+            </div>
+            <div class="next-card rv" style="--i:5">
+              <h4>Your next 30 minutes</h4>
+              <div class="next-step"><span class="ns">01</span><div>Pick 20 real questions from your domain.</div></div>
+              <div class="next-step"><span class="ns">02</span><div>Index 50–100 documents with metadata.</div></div>
+              <div class="next-step"><span class="ns">03</span><div>Log retrieved sources and scores.</div></div>
+              <div class="next-step"><span class="ns">04</span><div>Fix the top failure; re-run the set.</div></div>
+              <a class="btn" href="./" style="margin-top:7px;align-self:flex-start;background:var(--accent);color:#fff">Try the browser demo
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-label="References" data-chapter="References & Q&A" aria-hidden="true">
+        <div class="slide-inner">
+          <div class="s-head">
+            <div class="kicker rv" style="--i:0">References &amp; Q&amp;A</div>
+            <h2 class="display rv" style="--i:1">Read the primary sources.</h2>
+            <p class="lead rv" style="--i:2">Six starting points for the ideas in this deck — plus the two frameworks most people use to build it.</p>
+          </div>
+          <div class="ref-grid">
+            <div class="refs">
+              <div class="ref rv" style="--i:3"><span class="rn">01</span><div><b>Lewis et al. (2020).</b> Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">arXiv:2005.11401</a></div></div>
+              <div class="ref rv" style="--i:4"><span class="rn">02</span><div><b>Karpukhin et al. (2020).</b> Dense Passage Retrieval for Open-Domain QA. <a href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener">arXiv:2004.04906</a></div></div>
+              <div class="ref rv" style="--i:5"><span class="rn">03</span><div><b>Robertson &amp; Zaragoza (2009).</b> The Probabilistic Relevance Framework: BM25 and Beyond. Foundations &amp; Trends in IR.</div></div>
+              <div class="ref rv" style="--i:6"><span class="rn">04</span><div><b>Malkov &amp; Yashunin (2018).</b> Efficient ANN search with HNSW graphs. <a href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">arXiv:1603.09320</a></div></div>
+              <div class="ref rv" style="--i:7"><span class="rn">05</span><div><b>Es et al. (2023).</b> RAGAS: Automated Evaluation of Retrieval Augmented Generation. <a href="https://arxiv.org/abs/2309.15217" target="_blank" rel="noopener">arXiv:2309.15217</a></div></div>
+              <div class="ref rv" style="--i:8"><span class="rn">06</span><div><b>Gao et al. (2023).</b> Retrieval-Augmented Generation for Large Language Models: A Survey. <a href="https://arxiv.org/abs/2312.10997" target="_blank" rel="noopener">arXiv:2312.10997</a></div></div>
+              <div class="defaults" style="margin-top:2px"><b>Tools</b><a href="https://python.langchain.com/docs/tutorials/rag/" target="_blank" rel="noopener" style="color:var(--accent)">LangChain RAG tutorial</a><span style="color:#c0c8d0">·</span><a href="https://docs.llamaindex.ai" target="_blank" rel="noopener" style="color:var(--accent)">LlamaIndex docs</a></div>
+            </div>
+            <div class="qa-card rv" style="--i:4">
+              <h3>Questions?</h3>
+              <p>Start with a small corpus, 20 real questions, and one measurable failure. That beats another architecture diagram.</p>
+              <div class="qa-foot">Press <kbd style="height:14px;min-width:14px;background:#25394a;border-color:#3a5064;color:#c9d9e6">P</kbd> to save this deck as PDF · 16 slides</div>
+              <button class="btn" type="button" id="printBtn2" style="width:fit-content;margin-top:3px">Save as PDF
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+
+
+
+    </div>
+    <footer class="controls">
+      <button class="nav-btn" id="prevBtn" aria-label="Previous slide">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Back</span>
+      </button>
+      <div class="dots" id="dots"></div>
+      <div class="ctrl-right">
+        <span class="kbd-hint"><kbd>←</kbd><kbd>→</kbd></span>
+        <button class="nav-btn primary" id="nextBtn" aria-label="Next slide"><span>Next</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </footer>
+  </main>
+</div>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const nav = document.getElementById('stepNav');
+  const dots = document.getElementById('dots');
+  const counter = document.getElementById('counter');
+  const chapter = document.getElementById('chapterLabel');
+  const progress = document.getElementById('progressBar');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  let index = 0;
+
+  slides.forEach((slide, i) => {
+    const label = slide.dataset.label || `Slide ${i + 1}`;
+    const step = document.createElement('button');
+    step.type = 'button';
+    step.className = 'step';
+    step.innerHTML = `<span class="step-n">${String(i + 1).padStart(2, '0')}</span><span class="step-t">${label}</span>`;
+    step.addEventListener('click', () => go(i));
+    nav.appendChild(step);
+
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'dot-btn';
+    dot.setAttribute('aria-label', `Go to slide ${i + 1}: ${label}`);
+    dot.addEventListener('click', () => go(i));
+    dots.appendChild(dot);
+  });
+
+  const stepEls = [...nav.children];
+  const dotEls = [...dots.children];
+
+  function go(n) {
+    index = Math.max(0, Math.min(slides.length - 1, n));
+    render();
+  }
+
+  function render() {
+    slides.forEach((slide, i) => {
+      const active = i === index;
+      slide.classList.toggle('is-active', active);
+      slide.setAttribute('aria-hidden', String(!active));
+      if (active) slide.scrollTop = 0;
+    });
+    stepEls.forEach((el, i) => {
+      el.classList.toggle('is-current', i === index);
+      if (i === index) el.setAttribute('aria-current', 'step');
+      else el.removeAttribute('aria-current');
+    });
+    dotEls.forEach((el, i) => {
+      el.classList.toggle('is-current', i === index);
+      el.setAttribute('aria-current', i === index ? 'true' : 'false');
+    });
+    counter.textContent = `${String(index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+    chapter.textContent = slides[index].dataset.chapter || '';
+    progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === slides.length - 1;
+    document.title = `${slides[index].dataset.label || 'Overview'} · RAG Field Guide`;
+    stepEls[index]?.scrollIntoView({ block: 'nearest' });
+    history.replaceState(null, '', `#${index + 1}`);
+  }
+
+  prevBtn.addEventListener('click', () => go(index - 1));
+  nextBtn.addEventListener('click', () => go(index + 1));
+
+  document.addEventListener('keydown', (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"]')) return;
+    const onControl = target instanceof Element && !!target.closest('button, a');
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+      case 'PageDown':
+        event.preventDefault(); go(index + 1); break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+      case 'PageUp':
+        event.preventDefault(); go(index - 1); break;
+      case ' ':
+        if (onControl) return;
+        event.preventDefault(); go(index + 1); break;
+      case 'Home':
+        event.preventDefault(); go(0); break;
+      case 'End':
+        event.preventDefault(); go(slides.length - 1); break;
+      case 'p':
+      case 'P':
+        if (onControl) return;
+        event.preventDefault(); window.print(); break;
+    }
+  });
+
+  let startX = 0, startY = 0, tracking = false;
+  document.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse') return;
+    startX = event.clientX; startY = event.clientY; tracking = true;
+  }, { passive: true });
+  document.addEventListener('pointerup', (event) => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) go(index + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  const printDeck = () => window.print();
+  document.getElementById('printBtn')?.addEventListener('click', printDeck);
+  document.getElementById('printBtn2')?.addEventListener('click', printDeck);
+
+  const presentBtn = document.getElementById('presentBtn');
+  presentBtn.addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+  document.addEventListener('fullscreenchange', () => {
+    presentBtn.title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  });
+
+  const grid = document.getElementById('vecGrid');
+  if (grid) {
+    for (let i = 0; i < 96; i++) {
+      const cell = document.createElement('span');
+      cell.className = 'vec-cell';
+      const raw = Math.sin((i + 1) * 12.9898) * 43758.5453;
+      const fraction = raw - Math.floor(raw);
+      const value = fraction * 2 - 1;
+      const magnitude = Math.abs(value);
+      const rgb = value >= 0 ? '14,107,99' : '184,111,34';
+      cell.style.background = `rgba(${rgb},${(0.12 + magnitude * 0.8).toFixed(2)})`;
+      cell.title = value.toFixed(2);
+      grid.appendChild(cell);
+    }
+  }
+
+  const fromHash = Number.parseInt(location.hash.slice(1), 10);
+  index = Number.isFinite(fromHash) ? Math.max(0, Math.min(slides.length - 1, fromHash - 1)) : 0;
+  render();
+
+  window.addEventListener('hashchange', () => {
+    const n = Number.parseInt(location.hash.slice(1), 10);
+    if (Number.isFinite(n)) go(n - 1);
+  });
+
+  document.querySelectorAll('[data-goto]').forEach((el) => {
+    el.addEventListener('click', () => go(Number.parseInt(el.dataset.goto, 10) || 0));
+  });
+})();
+</script>
+</body>
+</html>
