@@ -184,6 +184,13 @@ export default function App() {
             </button>
           )}
           <h2 className="min-w-0 flex-1 truncate font-display text-sm font-semibold">{chats.activeSession.title}</h2>
+          <a
+            href="/inside-the-rag.html"
+            className="shrink-0 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent"
+            title="Open RAG Field Guide deck"
+          >
+            Deck
+          </a>
           <button
             onClick={() => setWalkthroughOpen((o) => !o)}
             className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${walkthroughOpen ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-paper text-ink hover:border-accent'}`}
