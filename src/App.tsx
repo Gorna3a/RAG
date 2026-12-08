@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PanelLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import ChatWindow from './components/ChatWindow';
 import ChatInput from './components/ChatInput';
 import SettingsModal from './components/SettingsModal';
 import KnowledgeModal from './components/KnowledgeModal';
 import RagWalkthrough from './components/RagWalkthrough';
+import TpRagWidget from './components/TpRagWidget';
 import { useChatSessions } from './hooks/useChatSessions';
 import { useRagStatus } from './hooks/useRagStatus';
 import {
@@ -184,6 +186,13 @@ export default function App() {
             </button>
           )}
           <h2 className="min-w-0 flex-1 truncate font-display text-sm font-semibold">{chats.activeSession.title}</h2>
+          <Link
+            to="/tp-rag"
+            className="shrink-0 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent"
+            title="Open interactive TP lab"
+          >
+            TP RAG
+          </Link>
           <a
             href="/inside-the-rag.html"
             className="shrink-0 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent"
@@ -207,6 +216,7 @@ export default function App() {
           starterPrompts={starters}
           onPickPrompt={(t) => void send(t)}
         />
+        <TpRagWidget />
         <ChatInput isLoading={isLoading} onSend={(t) => void send(t)} onStop={() => abortRef.current?.abort()} />
       </main>
 
