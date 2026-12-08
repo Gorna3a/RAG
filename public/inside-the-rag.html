@@ -810,7 +810,16 @@
       </section>
 
       <section class="slide" data-label="Chunking" data-chapter="Part 2 ? Representation" aria-hidden="true">
-        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Chunking</div><h2 class="display rv" style="--i:1">Units of knowledge.</h2><p class="lead rv" style="--i:2">Fixed-size, recursive, semantic, overlap. Trade-off: precision vs context.</p></div></div>
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Chunking</div><h2 class="display rv" style="--i:1">Units of knowledge.</h2><p class="lead rv" style="--i:2">How you split documents shapes what can be retrieved.</p></div>
+        <div class="rv" style="--i:2;max-width:900px">
+          <ul style="margin:8px 0 0;padding-left:18px;line-height:1.8;color:#47535f;font-size:13px">
+            <li><b style="color:#18212b">Fixed-size:</b> simple and fast; may cut across sentences.</li>
+            <li><b style="color:#18212b">Recursive:</b> split by headings/paragraphs then by size; preserves structure.</li>
+            <li><b style="color:#18212b">Semantic:</b> split where meaning shifts; higher quality, higher cost.</li>
+            <li><b style="color:#18212b">Overlap (10?20%):</b> reduces boundary loss.</li>
+          </ul>
+          <div class="callout rv" style="--i:3;margin-top:12px"><span class="co-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16" r=".8" fill="currentColor"/></svg></span><div><b>Trade-off:</b> smaller chunks ? precise retrieval but less context; larger chunks ? more context but noisier matches. Start ~300?800 tokens with 10?20% overlap, then tune with evaluation.</div></div>
+        </div></div>
       </section>
 
       <section class="slide" data-label="Embeddings" data-chapter="Part 2 ? Representation" aria-hidden="true">
@@ -858,11 +867,22 @@
       </section>
 
       <section class="slide" data-label="LlamaIndex" data-chapter="Part 4 ? Tools" aria-hidden="true">
-        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">LlamaIndex</div><h2 class="display rv" style="--i:1">Data-centric.</h2><p class="lead rv" style="--i:2">Readers, Documents/Nodes, index types, query engines, postprocessors.</p></div></div>
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">LlamaIndex</div><h2 class="display rv" style="--i:1">Data-centric.</h2><p class="lead rv" style="--i:2">Best when your main job is connecting data to LLMs.</p></div>
+        <ul class="rv" style="--i:2;margin:8px 0 0;padding-left:18px;line-height:1.8;color:#47535f;font-size:13px;max-width:900px">
+          <li>Readers/connectors load files, APIs, databases.</li>
+          <li>Documents ? Nodes (chunked units with metadata).</li>
+          <li>Indexes: Vector, Summary, Tree, Knowledge Graph.</li>
+          <li>Query engines + node postprocessors for retrieval tuning.</li>
+        </ul></div>
       </section>
 
       <section class="slide" data-label="LangChain" data-chapter="Part 4 ? Tools" aria-hidden="true">
-        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">LangChain</div><h2 class="display rv" style="--i:1">Orchestration.</h2><p class="lead rv" style="--i:2">Loaders, splitters, embeddings, vector stores, retrievers, chains/LCEL, agents.</p></div></div>
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">LangChain</div><h2 class="display rv" style="--i:1">Orchestration.</h2><p class="lead rv" style="--i:2">Best for building flexible pipelines and agents.</p></div>
+        <ul class="rv" style="--i:2;margin:8px 0 0;padding-left:18px;line-height:1.8;color:#47535f;font-size:13px;max-width:900px">
+          <li>Document loaders + text splitters.</li>
+          <li>Embeddings + vector store integrations (including Chroma).</li>
+          <li>Retrievers, chains/LCEL, tools/agents, LangGraph.</li>
+        </ul></div>
       </section>
 
       <section class="slide" data-label="Chroma role" data-chapter="Part 4 ? Tools" aria-hidden="true">
@@ -870,7 +890,18 @@
       </section>
 
       <section class="slide" data-label="Comparison" data-chapter="Part 4 ? Tools" aria-hidden="true">
-        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Comparison</div><h2 class="display rv" style="--i:1">LlamaIndex vs LangChain.</h2><p class="lead rv" style="--i:2">Focus, abstractions, strengths, use cases, learning curve.</p></div></div>
+        <div class="slide-inner"><div class="s-head"><div class="kicker rv" style="--i:0">Comparison</div><h2 class="display rv" style="--i:1">LlamaIndex vs LangChain.</h2><p class="lead rv" style="--i:2">Choose by your workflow.</p></div>
+        <div class="rv" style="--i:2;overflow:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;color:#47535f">
+            <thead><tr style="text-align:left;border-bottom:2px solid #e1e6ea"><th style="padding:6px 8px;color:#18212b">Aspect</th><th style="padding:6px 8px;color:#18212b">LlamaIndex</th><th style="padding:6px 8px;color:#18212b">LangChain</th></tr></thead>
+            <tbody>
+              <tr style="border-bottom:1px solid #e1e6ea"><td style="padding:6px 8px">Focus</td><td style="padding:6px 8px">Data-centric RAG/indexing</td><td style="padding:6px 8px">Orchestration, chains, agents</td></tr>
+              <tr style="border-bottom:1px solid #e1e6ea"><td style="padding:6px 8px">Abstractions</td><td style="padding:6px 8px">Documents, Nodes, Indexes, Query engines</td><td style="padding:6px 8px">Loaders, splitters, retrievers, chains/LCEL</td></tr>
+              <tr style="border-bottom:1px solid #e1e6ea"><td style="padding:6px 8px">Strengths</td><td style="padding:6px 8px">Fast RAG setup, rich index types</td><td style="padding:6px 8px">Flexible pipelines, agents, tooling</td></tr>
+              <tr><td style="padding:6px 8px">Typical use</td><td style="padding:6px 8px">Search over docs, Q&A apps</td><td style="padding:6px 8px">Multi-step workflows, agents</td></tr>
+            </tbody>
+          </table>
+        </div></div>
       </section>
 
       <section class="slide" data-label="How they fit" data-chapter="Part 4 ? Tools" aria-hidden="true">
