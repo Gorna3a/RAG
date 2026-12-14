@@ -6,8 +6,11 @@ Run from rag-backend/:
 The embedding model (BAAI/bge-m3) is cached after the first run. The LLM call is
 faked, so these tests never need an OpenRouter key or network access.
 """
+import atexit
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import openai
@@ -15,6 +18,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(__file__))
+
+# Tests reset/ingest collections, so keep them away from the real ./chroma_db.
+_TEST_CHROMA_DIR = tempfile.mkdtemp(prefix="rag_tp_test_chroma_")
+os.environ["CHROMA_DIR"] = _TEST_CHROMA_DIR
+atexit.register(shutil.rmtree, _TEST_CHROMA_DIR, ignore_errors=True)
 
 from config import settings  # noqa: E402
 from main import app  # noqa: E402

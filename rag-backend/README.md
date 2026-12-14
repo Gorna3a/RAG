@@ -41,8 +41,12 @@ OpenRouter generation, with both LlamaIndex and LangChain collections.
 .venv\Scripts\python.exe -m pytest test_basic.py -v
 ```
 
-The tests ingest a bundled sample file and use a fake LLM, so they need no
-OpenRouter key. The embedding model is cached after the first run.
+The tests ingest a bundled sample file into a temporary Chroma directory (deleted on
+exit) and use a fake LLM, so they need no OpenRouter key and never touch your
+`./chroma_db` data. The embedding model is cached after the first run.
+
+> If the lab shows a collection with fewer chunks than expected, it may have been
+> reset by an older version of the tests. Run `ingest_samples.py` to restore the samples.
 
 ## Architecture (Mermaid)
 
@@ -58,9 +62,11 @@ flowchart LR
 
 ## Change model / embeddings
 
-- **LLM (OpenRouter):** set `OPENROUTER_MODEL` in `.env`. Default `openrouter/free`
-  auto-routes to an available free model. Free slugs change often — if you see a 404
-  from OpenRouter, pick another slug from https://openrouter.ai/models?max_price=0.
+- **LLM (OpenRouter):** set `OPENROUTER_MODEL` in `.env`. The default is the free
+  `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` model, which follows the Arabic/English
+  language instruction reliably. `OPENROUTER_FALLBACK_MODELS` (comma-separated) is tried
+  when the primary is rate-limited or returns an empty answer. Free slugs change often — if
+  you see a 404 from OpenRouter, pick another slug from https://openrouter.ai/models?max_price=0.
 - **Embeddings:** set `EMBEDDING_MODEL` (default `BAAI/bge-m3`, 1024-dim, multilingual).
   Smaller alternative: `intfloat/multilingual-e5-base`. Re-ingest after changing it.
 

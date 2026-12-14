@@ -27,6 +27,62 @@ const EXAMPLE_QS = [
 
 const QUIZ_CORRECT = [1, 1, 0, 1];
 
+// Canned data so the lab still teaches something when the Python backend is off.
+const DEMO_RETRIEVED = [
+  {
+    rank: 1,
+    id: 'demo-1',
+    source: 'rag_overview_en.md',
+    score: 0.86,
+    text: 'Retrieval-Augmented Generation (RAG) combines information retrieval with text generation. It retrieves relevant passages from an external knowledge base and includes them in the prompt, which reduces hallucinations and provides sources.',
+  },
+  {
+    rank: 2,
+    id: 'demo-2',
+    source: 'rag_overview_ar.md',
+    score: 0.81,
+    text: 'نظم الاسترجاع المعزز بالتوليد (RAG) تجمع بين البحث عن المعلومات وتوليد النص، وتسترجع مقاطع ذات صلة من قاعدة معرفة خارجية وتضيفها إلى المطالبة.',
+  },
+  {
+    rank: 3,
+    id: 'demo-3',
+    source: 'knowledge_rep_en.md',
+    score: 0.74,
+    text: 'Knowledge representation in RAG decides how documents are chunked, embedded, indexed, and retrieved. The representation affects both recall and answer quality.',
+  },
+];
+
+function demoAnswer(question: string): string {
+  if (/[\u0600-\u06FF]/.test(question)) {
+    return 'وضع العرض التجريبي: الخادم غير متصل. الاسترجاع المعزز بالتوليد (RAG) يجمع بين البحث عن المعلومات وتوليد النص: يسترجع النظام مقاطع ذات صلة من قاعدة معرفة خارجية ويضيفها إلى المطالبة قبل توليد الإجابة [1][2]. هذا يقلل الهلوسة ويوفر مصادر للإجابة.';
+  }
+  return 'Demo mode: the Python backend is offline. RAG (Retrieval-Augmented Generation) combines search with text generation: it retrieves relevant passages from an external knowledge base and adds them to the prompt before the model answers [1][2]. That reduces hallucinations and gives the answer traceable sources [1][2].';
+}
+
+function isNetworkError(error: any): boolean {
+  const message = String(error?.message || error || '');
+  return /failed to fetch|networkerror|load failed|fetch failed|econnrefused/i.test(message);
+}
+
+function demoResult(question: string, framework: Framework, useRagValue: boolean) {
+  const answer = demoAnswer(question);
+  const retrieved = useRagValue ? DEMO_RETRIEVED : [];
+  return {
+    demo: true,
+    question,
+    framework,
+    use_rag: useRagValue,
+    answer,
+    retrieved,
+    query_embedding_preview: [0.012, -0.034, 0.056, 0.078, -0.09, 0.011, 0.022, -0.033, 0.044, 0.055],
+    augmented_prompt: useRagValue
+      ? `You are a helpful assistant for a RAG learning demo. Answer ONLY from the provided context. Cite sources using [1], [2], etc.\n\n--- CONTEXT ---\n${DEMO_RETRIEVED.map((r) => `[${r.rank}] (source: ${r.source})\n${r.text}`).join('\n\n')}\n\n--- QUESTION ---\n${question}`
+      : question,
+  };
+}
+
+const BACKEND_HOST = RAG_API_BASE.replace(/^https?:\/\//, '');
+
 export default function TpRagPage() {
   const [step, setStep] = useState<Step>(0);
   const [lang, setLang] = useState<'en' | 'ar'>('en');
@@ -65,6 +121,26 @@ export default function TpRagPage() {
     void checkHealth();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fetch fresh counts whenever the storage step is opened or the collection changes.
+  useEffect(() => {
+    if (step !== 3) return;
+    let cancelled = false;
+    setStats(null);
+    apiStats(framework)
+      .then((s) => {
+        if (!cancelled) {
+          setStats(s);
+          setBackendStatus('ok');
+        }
+      })
+      .catch(() => {
+        /* keep the backend-down banner; the step still shows ingest data */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, framework]);
 
   const doIngest = async (files?: FileList | null) => {
     setIngesting(true);
@@ -108,15 +184,28 @@ export default function TpRagPage() {
         setQueryResult({ question, use_rag: rag, framework, answer: acc, retrieved: [] });
         setQueryLoading(false);
         setStreaming(false);
+        setBackendStatus('ok');
       } else {
         const res = await apiQuery({ question, framework, top_k: topK, use_rag: rag, search_mode: 'dense' });
         setQueryResult(res);
         setQueryLoading(false);
+        setBackendStatus('ok');
       }
     } catch (e: any) {
-      setQueryResult({ error: e?.message || 'Query failed' });
       setQueryLoading(false);
       setStreaming(false);
+      if (isNetworkError(e)) {
+        // Backend unreachable: keep the lesson usable with a clearly-labelled canned result.
+        setBackendStatus('down');
+        const demo = demoResult(question, framework, rag);
+        if (stream) {
+          setStreamAnswer(demo.answer);
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+        setQueryResult(demo);
+      } else {
+        setQueryResult({ error: e?.message || 'Query failed' });
+      }
     }
   };
 
@@ -178,7 +267,7 @@ export default function TpRagPage() {
         </div>
 
         {backendStatus === 'down' && (
-          <div className="mb-4 rounded-lg border border-warm/40 bg-warm-soft px-3 py-2 text-sm flex items-start gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> Backend not reachable. Start it: <code className="bg-surface px-1 rounded">cd rag-backend &amp;&amp; uvicorn main:app --reload --port 8000</code></div>
+          <div className="mb-4 rounded-lg border border-warm/40 bg-warm-soft px-3 py-2 text-sm flex items-start gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> Backend not reachable at <code className="bg-surface px-1 rounded">{BACKEND_HOST}</code>. Start it: <code className="bg-surface px-1 rounded">cd rag-backend &amp;&amp; uvicorn main:app --port {BACKEND_HOST.split(':')[1] || '8000'}</code>. Queries fall back to demo mode.</div>
         )}
 
         <div className="rounded-2xl border border-line bg-surface p-5">
@@ -251,7 +340,7 @@ export default function TpRagPage() {
               <p className="text-sm text-muted">Each chunk becomes a vector (numbers). The backend returns a 2D PCA projection for visualization. Similar chunks tend to appear near each other.</p>
               {ingestResult?.projection_2d?.length ? (
                 <div className="rounded-xl border border-line bg-paper p-4">
-                  <div className="text-xs text-muted mb-2">2D projection (PCA) of chunk embeddings — hover not implemented in this demo; points colored by source implicitly by position.</div>
+                  <div className="text-xs text-muted mb-2">2D projection (PCA) of chunk embeddings — hover a point to see its source and a chunk preview.</div>
                   <svg viewBox="0 0 600 320" className="w-full h-64 bg-surface rounded-lg border border-line">
                     {(() => {
                       const pts = ingestResult.projection_2d as any[];
@@ -320,6 +409,9 @@ export default function TpRagPage() {
                 <button onClick={() => void doQuery(false)} disabled={queryLoading || streaming} className="rounded-lg bg-accent px-4 py-2 text-sm text-white disabled:opacity-50">{queryLoading && !streaming ? 'Querying…' : 'Run query'}</button>
               </div>
               {queryResult?.error && <div className="text-sm text-danger">{queryResult.error}</div>}
+              {queryResult?.demo && (
+                <div className="rounded-lg border border-warm/40 bg-warm-soft px-3 py-2 text-xs flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Demo mode: the backend is offline, so this answer and these chunks are canned examples — not live retrieval.</div>
+              )}
               {queryResult && !queryResult.error && (
                 <div className="space-y-3">
                   <div className="text-xs text-muted">Query embedding preview (first 10 dims): <code className="bg-paper px-1 rounded">{JSON.stringify(queryResult.query_embedding_preview)}</code></div>
@@ -375,6 +467,9 @@ export default function TpRagPage() {
                 <button onClick={() => { setUseRag(false); void doQuery(true, false); }} disabled={streaming || queryLoading || !question.trim()} className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50">Generate WITHOUT RAG (stream)</button>
                 <button onClick={() => { setUseRag(true); void doQuery(true, true); }} disabled={streaming || queryLoading || !question.trim()} className="rounded-lg bg-accent px-3 py-2 text-sm text-white disabled:opacity-50">Generate WITH RAG (stream)</button>
               </div>
+              {queryResult?.demo && (
+                <div className="rounded-lg border border-warm/40 bg-warm-soft px-3 py-2 text-xs">Demo mode: generated locally because the backend is offline.</div>
+              )}
               {streaming && (
                 <div className="rounded-lg border border-line bg-paper p-3 text-sm whitespace-pre-wrap">{streamAnswer}<span className="inline-block w-2 h-4 bg-accent animate-pulse ml-0.5" /></div>
               )}
@@ -386,7 +481,7 @@ export default function TpRagPage() {
                   </div>
                   <div className="rounded-lg border border-line bg-paper p-3">
                     <div className="text-xs font-mono uppercase text-muted mb-2">Notes</div>
-                    <p className="text-xs text-muted">Citations like [1] refer to retrieved chunks shown in step 5. If the backend is down, use demo mode by preparing sample responses offline (not wired here).</p>
+                    <p className="text-xs text-muted">Citations like [1] refer to retrieved chunks shown in step 5. If the backend is down, the lab switches to a clearly-labelled demo answer so the comparison still works.</p>
                   </div>
                 </div>
               )}

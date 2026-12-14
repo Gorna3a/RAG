@@ -1,9 +1,9 @@
 import os
-import io
 import json
+import re
 import uuid
 from typing import Literal, Optional
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -26,6 +26,36 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
+
+
+def model_chain() -> list[str]:
+    """Primary model first, then the configured fallbacks (de-duplicated)."""
+    chain = [settings.OPENROUTER_MODEL]
+    chain += [m.strip() for m in settings.OPENROUTER_FALLBACK_MODELS.split(",") if m.strip()]
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for model in chain:
+        if model not in seen:
+            seen.add(model)
+            ordered.append(model)
+    return ordered
+
+
+def build_system_prompt(use_rag: bool, question: str) -> str:
+    if use_rag:
+        prompt = (
+            "You answer ONLY from the provided context and cite sources like [1], [2]. "
+            "If the context does not contain the answer, say you do not know."
+        )
+    else:
+        prompt = "You are a helpful assistant. Answer from your general knowledge."
+    # Explicit language directives beat the vague "same language" wording on weak free models.
+    if ARABIC_RE.search(question):
+        return prompt + " Answer in Arabic (Modern Standard Arabic)."
+    return prompt + " Reply in the same language as the user's question."
 
 
 def simple_chunk_text(text: str, chunk_size: int = 500, chunk_overlap: int = 100) -> list[dict]:
@@ -232,29 +262,37 @@ def query(req: QueryRequest):
         )
     else:
         augmented_prompt = req.question
+    if ARABIC_RE.search(req.question) and "Answer in Arabic" not in augmented_prompt:
+        # A user-message directive is followed far more reliably by small free models.
+        augmented_prompt += "\n\nAnswer in Arabic (Modern Standard Arabic)."
 
-    # Call OpenRouter (non-streaming for now)
+    # Call OpenRouter (non-streaming). Try the primary model, then configured fallbacks.
     from openai import OpenAI
     client = OpenAI(base_url=settings.OPENROUTER_BASE_URL, api_key=settings.OPENROUTER_API_KEY)
-    system_prompt = (
-        "You answer ONLY from the provided context and cite sources like [1], [2]. "
-        "Reply in the same language as the user's question. "
-        "If the context does not contain the answer, say you do not know."
-        if req.use_rag
-        else "You are a helpful assistant. Answer from your general knowledge. Reply in the same language as the user's question."
-    )
-    try:
-        resp = client.chat.completions.create(
-            model=settings.OPENROUTER_MODEL,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": augmented_prompt},
-            ],
-            stream=False,
-        )
-        answer = resp.choices[0].message.content or ""
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"OpenRouter error: {str(e)}")
+    system_prompt = build_system_prompt(req.use_rag, req.question)
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": augmented_prompt},
+    ]
+    failures: list[str] = []
+    answer = ""
+    for model in model_chain():
+        try:
+            resp = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                stream=False,
+                temperature=0.2,
+            )
+            answer = resp.choices[0].message.content or ""
+        except Exception as e:
+            failures.append(f"{model}: {e}")
+            continue
+        if answer.strip():
+            break
+        failures.append(f"{model}: empty response")
+    if not answer.strip():
+        raise HTTPException(status_code=502, detail="OpenRouter error: " + " | ".join(failures))
 
     return {
         "question": req.question,
@@ -305,34 +343,45 @@ def query_stream(req: QueryRequest):
         )
     else:
         augmented_prompt = req.question
+    if ARABIC_RE.search(req.question) and "Answer in Arabic" not in augmented_prompt:
+        # A user-message directive is followed far more reliably by small free models.
+        augmented_prompt += "\n\nAnswer in Arabic (Modern Standard Arabic)."
 
     from openai import OpenAI
     client = OpenAI(base_url=settings.OPENROUTER_BASE_URL, api_key=settings.OPENROUTER_API_KEY)
-    system_prompt = (
-        "You answer ONLY from the provided context and cite sources like [1], [2]. "
-        "Reply in the same language as the user's question. "
-        "If the context does not contain the answer, say you do not know."
-        if req.use_rag
-        else "You are a helpful assistant. Answer from your general knowledge. Reply in the same language as the user's question."
-    )
+    system_prompt = build_system_prompt(req.use_rag, req.question)
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": augmented_prompt},
+    ]
 
     def event_gen():
-        try:
-            stream = client.chat.completions.create(
-                model=settings.OPENROUTER_MODEL,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": augmented_prompt},
-                ],
-                stream=True,
-            )
-            for chunk in stream:
-                delta = chunk.choices[0].delta.content if chunk.choices else None
-                if delta:
-                    # JSON keeps newlines inside the token from breaking SSE framing.
-                    yield f"data: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
-            yield f"data: {json.dumps({'done': True})}\n\n"
-        except Exception as e:
-            yield f"data: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
+        failures: list[str] = []
+        for model in model_chain():
+            emitted = False
+            try:
+                stream = client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    stream=True,
+                    temperature=0.2,
+                )
+                for chunk in stream:
+                    delta = chunk.choices[0].delta.content if chunk.choices else None
+                    if delta:
+                        emitted = True
+                        # JSON keeps newlines inside the token from breaking SSE framing.
+                        yield f"data: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
+            except Exception as e:
+                if emitted:
+                    yield f"data: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
+                    return
+                failures.append(f"{model}: {e}")
+                continue
+            if emitted:
+                yield f"data: {json.dumps({'done': True})}\n\n"
+                return
+            failures.append(f"{model}: empty response")
+        yield f"data: {json.dumps({'error': 'All models failed: ' + ' | '.join(failures)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(event_gen(), media_type="text/event-stream")
