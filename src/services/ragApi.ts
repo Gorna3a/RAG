@@ -1,21 +1,21 @@
-const API_BASE = import.meta.env.VITE_RAG_API_BASE || 'http://127.0.0.1:8000';
+export const RAG_API_BASE = import.meta.env.VITE_RAG_API_BASE || 'http://127.0.0.1:8000';
 
 export type Framework = 'llamaindex' | 'langchain';
 
 export async function apiHealth(): Promise<{ status: string }> {
-  const res = await fetch(`${API_BASE}/health`);
+  const res = await fetch(`${RAG_API_BASE}/health`);
   if (!res.ok) throw new Error(`Health failed: ${res.status}`);
   return res.json();
 }
 
 export async function apiStats(framework: Framework) {
-  const res = await fetch(`${API_BASE}/collections/stats?framework=${framework}`);
+  const res = await fetch(`${RAG_API_BASE}/collections/stats?framework=${framework}`);
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 }
 
 export async function apiReset(framework: Framework) {
-  const res = await fetch(`${API_BASE}/reset?framework=${framework}`, { method: 'POST' });
+  const res = await fetch(`${RAG_API_BASE}/reset?framework=${framework}`, { method: 'POST' });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 }
@@ -31,7 +31,7 @@ export async function apiIngest(params: {
   fd.append('chunk_size', String(params.chunk_size));
   fd.append('chunk_overlap', String(params.chunk_overlap));
   (params.files || []).forEach((f) => fd.append('files', f));
-  const res = await fetch(`${API_BASE}/ingest`, { method: 'POST', body: fd });
+  const res = await fetch(`${RAG_API_BASE}/ingest`, { method: 'POST', body: fd });
   if (!res.ok) {
     const t = await res.text();
     throw new Error(t || `Ingest failed (${res.status})`);
@@ -46,7 +46,7 @@ export async function apiQuery(body: {
   use_rag: boolean;
   search_mode?: string;
 }) {
-  const res = await fetch(`${API_BASE}/query`, {
+  const res = await fetch(`${RAG_API_BASE}/query`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -69,7 +69,7 @@ export async function apiQueryStream(
   onToken: (t: string) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`${API_BASE}/query/stream`, {
+  const res = await fetch(`${RAG_API_BASE}/query/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -92,9 +92,20 @@ export async function apiQueryStream(
       const line = raw.trim();
       if (!line.startsWith('data:')) continue;
       const data = line.slice(5).trim();
-      if (data === '[DONE]') return;
-      if (data.startsWith('[ERROR]')) throw new Error(data.replace('[ERROR]', '').trim());
-      onToken(data);
+      if (!data) continue;
+      let event: { delta?: string; done?: boolean; error?: string } | null = null;
+      try {
+        event = JSON.parse(data);
+      } catch {
+        // Backwards-compatible fallback for the old plain-text SSE format.
+        if (data === '[DONE]') return;
+        if (data.startsWith('[ERROR]')) throw new Error(data.replace('[ERROR]', '').trim());
+        onToken(data);
+        continue;
+      }
+      if (event?.error) throw new Error(event.error);
+      if (event?.done) return;
+      if (typeof event?.delta === 'string') onToken(event.delta);
     }
   }
 }

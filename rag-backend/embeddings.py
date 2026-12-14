@@ -21,4 +21,7 @@ def embed_query(text: str) -> list[float]:
 
 def get_embedding_dim() -> int:
     model = get_embedding_model()
+    # sentence-transformers >= 5 renamed this method; keep the old name as a fallback.
+    if hasattr(model, "get_embedding_dimension"):
+        return model.get_embedding_dimension()
     return model.get_sentence_embedding_dimension()

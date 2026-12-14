@@ -1,6 +1,7 @@
 # Zero-Auth Client-Side RAG Chatbot
 
-React 19 + TypeScript + Vite. No login, no backend.
+React 19 + TypeScript + Vite. No login. The chat runs entirely in the browser;
+an optional Python backend powers the interactive **/tp-rag** lab.
 
 - **Chats** live in `localStorage` (`chatbot_sessions_v1`).
 - **RAG vectors** live in IndexedDB via Dexie (`RagKnowledgeDB`): a `chunks` table for the index, a `documents` table for knowledge you add in the app, and a separate `memories` table for past conversations.
@@ -40,6 +41,33 @@ file chunks **and** the most similar past exchanges (from any chat, excluding me
 already in the 8-message prompt window) and injects both into the system prompt.
 Rebuilding the knowledge index never touches memories. Deleting a chat deletes its
 memories; "Clear all chats" clears them all. Turn the feature off in Settings.
+
+## Interactive TP lab (`/tp-rag`) + Python backend
+
+The stepper lab uses a separate FastAPI service in `rag-backend/`
+(LlamaIndex / LangChain / ChromaDB / OpenRouter + local multilingual embeddings).
+
+```bash
+# Terminal 1 — backend
+cd rag-backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env              # then set OPENROUTER_API_KEY
+.venv\Scripts\python.exe ingest_samples.py   # seed both Chroma collections
+uvicorn main:app --host 127.0.0.1 --port 8010
+
+# Terminal 2 — frontend
+npm run dev
+```
+
+Add `VITE_RAG_API_BASE=http://127.0.0.1:8010` to the root `.env` (the default is
+`http://127.0.0.1:8000`). Open `http://localhost:5173/tp-rag`.
+
+> Port 8000 is used by another local project on this machine, so the instructions use
+> 8010. Use any free port as long as `VITE_RAG_API_BASE` matches.
+
+See `rag-backend/README.md` for endpoints, tests, and troubleshooting.
 
 ## Notes
 

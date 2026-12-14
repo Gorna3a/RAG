@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { apiQueryStream } from '../services/ragApi';
+import { apiQueryStream, RAG_API_BASE } from '../services/ragApi';
 
 export default function TpRagWidget() {
   const [open, setOpen] = useState(false);
@@ -19,7 +19,7 @@ export default function TpRagWidget() {
         (t) => setAnswer((p) => p + t),
       );
     } catch (e: any) {
-      setErr(e?.message || 'Failed to reach TP backend. Is it running on http://127.0.0.1:8000?');
+      setErr(e?.message || `Failed to reach TP backend. Is it running at ${RAG_API_BASE}?`);
     } finally {
       setLoading(false);
     }

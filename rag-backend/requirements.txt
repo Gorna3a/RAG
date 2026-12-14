@@ -1,22 +1,32 @@
-fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
-python-multipart>=0.0.9
-pydantic>=2.8.0
-python-dotenv>=1.0.1
-chromadb>=0.5.5
-sentence-transformers>=3.0.1
-numpy>=1.26.0
-scikit-learn>=1.5.0
-# OpenRouter via OpenAI-compatible API
-openai>=1.40.0
-# LlamaIndex (core + chroma + embeddings helpers)
-llama-index>=0.11.0
-llama-index-core>=0.11.0
-llama-index-vector-stores-chroma>=0.2.0
-llama-index-embeddings-huggingface>=0.3.0
+# Pinned to the versions verified together on Python 3.11 (June 2026 stack).
+# If you need to upgrade, bump these in one go and re-run the smoke tests.
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+pydantic==2.14.4
+python-dotenv==1.2.4
+
+chromadb==1.5.9
+sentence-transformers==6.3.0
+numpy==2.4.6
+scikit-learn==1.9.1
+
+# OpenRouter via its OpenAI-compatible API
+openai==3.66.0
+
+# LlamaIndex (core + Chroma vector store + HF embeddings helper)
+llama-index==0.14.26
+llama-index-core==0.14.26
+llama-index-vector-stores-chroma==0.7.0
+llama-index-embeddings-huggingface==0.9.0
+
 # LangChain
-langchain>=0.2.14
-langchain-community>=0.2.12
-langchain-chroma>=0.1.3
-langchain-text-splitters>=0.2.2
-langchain-huggingface>=0.0.3
+langchain==1.5.2
+langchain-community==0.4.2
+langchain-chroma==1.2.0
+langchain-text-splitters==1.2.0
+langchain-huggingface==1.3.0
+
+# Tests
+httpx==0.29.0
+pytest>=8.0.0

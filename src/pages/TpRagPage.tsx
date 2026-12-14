@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
-import { apiHealth, apiIngest, apiQuery, apiQueryStream, apiStats, type Framework } from '../services/ragApi';
+import { apiHealth, apiIngest, apiQuery, apiQueryStream, apiStats, RAG_API_BASE, type Framework } from '../services/ragApi';
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
@@ -22,7 +22,10 @@ const EXAMPLE_QS = [
   'Why does chunking matter?',
   'What tools are used in this demo?',
   'What is knowledge representation in RAG?',
+  'ما هو RAG؟',
 ];
+
+const QUIZ_CORRECT = [1, 1, 0, 1];
 
 export default function TpRagPage() {
   const [step, setStep] = useState<Step>(0);
@@ -57,6 +60,12 @@ export default function TpRagPage() {
     }
   };
 
+  // Check the backend as soon as the lab opens, so the status is never misleading.
+  useEffect(() => {
+    void checkHealth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const doIngest = async (files?: FileList | null) => {
     setIngesting(true);
     setIngestError(null);
@@ -79,22 +88,28 @@ export default function TpRagPage() {
     }
   };
 
-  const doQuery = async (stream = false) => {
+  const doQuery = async (stream = false, ragOverride?: boolean) => {
     if (!question.trim()) return;
+    const rag = ragOverride ?? useRag;
     setQueryLoading(true);
     setQueryResult(null);
     setStreamAnswer('');
     try {
       if (stream) {
         setStreaming(true);
+        let acc = '';
         await apiQueryStream(
-          { question, framework, top_k: topK, use_rag: useRag, search_mode: 'dense' },
-          (t) => setStreamAnswer((prev) => prev + t),
+          { question, framework, top_k: topK, use_rag: rag, search_mode: 'dense' },
+          (t) => {
+            acc += t;
+            setStreamAnswer(acc);
+          },
         );
+        setQueryResult({ question, use_rag: rag, framework, answer: acc, retrieved: [] });
         setQueryLoading(false);
         setStreaming(false);
       } else {
-        const res = await apiQuery({ question, framework, top_k: topK, use_rag: useRag, search_mode: 'dense' });
+        const res = await apiQuery({ question, framework, top_k: topK, use_rag: rag, search_mode: 'dense' });
         setQueryResult(res);
         setQueryLoading(false);
       }
@@ -111,11 +126,23 @@ export default function TpRagPage() {
   }, [ingestResult]);
 
   const quizScore = useMemo(() => {
-    const correct = [1, 2, 0, 1]; // demo answers
     let s = 0;
-    for (let i = 0; i < correct.length; i++) if (quizAnswers[i] === correct[i]) s++;
+    for (let i = 0; i < QUIZ_CORRECT.length; i++) if (quizAnswers[i] === QUIZ_CORRECT[i]) s++;
     return s;
   }, [quizAnswers]);
+
+  // Presentation mode: navigate steps with the arrow keys.
+  useEffect(() => {
+    if (!presentation) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (e.key === 'ArrowRight') setStep((s) => Math.min(8, s + 1) as Step);
+      if (e.key === 'ArrowLeft') setStep((s) => Math.max(0, s - 1) as Step);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [presentation]);
 
   return (
     <div className={`min-h-screen bg-paper text-ink ${presentation ? 'text-lg' : ''}`} dir={dir}>
@@ -124,7 +151,7 @@ export default function TpRagPage() {
           <div>
             <div className="fg-kicker">TP · Interactive lab</div>
             <h1 className="fg-display text-2xl mt-2">Knowledge Representation in RAG — Interactive TP</h1>
-            <p className="text-sm text-muted mt-1">Step through the pipeline visually. Backend API: <code className="bg-surface px-1 rounded">http://127.0.0.1:8000</code></p>
+            <p className="text-sm text-muted mt-1">Step through the pipeline visually. Backend API: <code className="bg-surface px-1 rounded">{RAG_API_BASE}</code></p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => setLang((l) => (l === 'en' ? 'ar' : 'en'))} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs">{lang === 'en' ? 'العربية' : 'English'}</button>
@@ -345,16 +372,16 @@ export default function TpRagPage() {
               <h2 className="fg-display text-xl">7) Generation</h2>
               <p className="text-sm text-muted">Streamed answer from OpenRouter. Compare “Without RAG” vs “With RAG”.</p>
               <div className="flex flex-wrap gap-2">
-                <button onClick={() => { setUseRag(false); void doQuery(true); }} disabled={streaming || queryLoading || !question.trim()} className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50">Generate WITHOUT RAG (stream)</button>
-                <button onClick={() => { setUseRag(true); void doQuery(true); }} disabled={streaming || queryLoading || !question.trim()} className="rounded-lg bg-accent px-3 py-2 text-sm text-white disabled:opacity-50">Generate WITH RAG (stream)</button>
+                <button onClick={() => { setUseRag(false); void doQuery(true, false); }} disabled={streaming || queryLoading || !question.trim()} className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50">Generate WITHOUT RAG (stream)</button>
+                <button onClick={() => { setUseRag(true); void doQuery(true, true); }} disabled={streaming || queryLoading || !question.trim()} className="rounded-lg bg-accent px-3 py-2 text-sm text-white disabled:opacity-50">Generate WITH RAG (stream)</button>
               </div>
-              {(streamAnswer || streaming) && (
-                <div className="rounded-lg border border-line bg-paper p-3 text-sm whitespace-pre-wrap">{streamAnswer}{streaming && <span className="inline-block w-2 h-4 bg-accent animate-pulse ml-0.5" />}</div>
+              {streaming && (
+                <div className="rounded-lg border border-line bg-paper p-3 text-sm whitespace-pre-wrap">{streamAnswer}<span className="inline-block w-2 h-4 bg-accent animate-pulse ml-0.5" /></div>
               )}
               {queryResult?.answer && !streaming && (
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="rounded-lg border border-line bg-paper p-3">
-                    <div className="text-xs font-mono uppercase text-muted mb-2">Last answer (non-stream)</div>
+                    <div className="text-xs font-mono uppercase text-muted mb-2">Streamed answer</div>
                     <div className="text-sm whitespace-pre-wrap">{queryResult.answer}</div>
                   </div>
                   <div className="rounded-lg border border-line bg-paper p-3">
@@ -405,13 +432,25 @@ export default function TpRagPage() {
                       <label key={oi} className="flex items-center gap-2 text-sm">
                         <input type="radio" name={`q${idx}`} checked={quizAnswers[idx] === oi} onChange={() => setQuizAnswers((a) => ({ ...a, [idx]: oi }))} />
                         {opt}
+                        {quizSubmitted && oi === QUIZ_CORRECT[idx] && <span className="font-semibold text-accent">✓</span>}
+                        {quizSubmitted && quizAnswers[idx] === oi && oi !== QUIZ_CORRECT[idx] && <span className="font-semibold text-danger">✗</span>}
                       </label>
                     ))}
                   </div>
+                  {quizSubmitted && (
+                    <div className="mt-2 text-xs text-muted">
+                      {quizAnswers[idx] === QUIZ_CORRECT[idx] ? 'Correct.' : `Correct answer: ${item.opts[QUIZ_CORRECT[idx]]}`}
+                    </div>
+                  )}
                 </div>
               ))}
-              <button onClick={() => setQuizSubmitted(true)} className="rounded-lg bg-accent px-4 py-2 text-sm text-white">Submit quiz</button>
-              {quizSubmitted && <div className="text-sm">Score: <b>{quizScore}/4</b></div>}
+              <div className="flex flex-wrap items-center gap-3">
+                <button onClick={() => setQuizSubmitted(true)} className="rounded-lg bg-accent px-4 py-2 text-sm text-white">Submit quiz</button>
+                {quizSubmitted && (
+                  <button onClick={() => { setQuizAnswers({}); setQuizSubmitted(false); }} className="rounded-lg border border-line px-3 py-2 text-sm">Try again</button>
+                )}
+                {quizSubmitted && <div className="text-sm">Score: <b>{quizScore}/4</b></div>}
+              </div>
             </div>
           )}
         </div>

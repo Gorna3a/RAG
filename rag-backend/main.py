@@ -1,5 +1,6 @@
 import os
 import io
+import json
 import uuid
 from typing import Literal, Optional
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
@@ -193,12 +194,18 @@ def query(req: QueryRequest):
 
     retrieved = []
     augmented_prompt = ""
+    q_emb = None
     if req.use_rag:
         col = get_or_create_collection(req.framework)
         if col.count() == 0:
             raise HTTPException(status_code=400, detail="No documents indexed. Ingest first.")
         q_emb = embed_query(req.question)
-        results = col.query(query_embeddings=[q_emb], n_results=top_k, include=["documents", "metadatas", "distances"])
+        results = col.query(
+            query_embeddings=[q_emb],
+            n_results=top_k,
+            where=req.metadata_filter or None,
+            include=["documents", "metadatas", "distances"],
+        )
         docs = results.get("documents", [[]])[0]
         metas = results.get("metadatas", [[]])[0]
         dists = results.get("distances", [[]])[0]
@@ -229,11 +236,18 @@ def query(req: QueryRequest):
     # Call OpenRouter (non-streaming for now)
     from openai import OpenAI
     client = OpenAI(base_url=settings.OPENROUTER_BASE_URL, api_key=settings.OPENROUTER_API_KEY)
+    system_prompt = (
+        "You answer ONLY from the provided context and cite sources like [1], [2]. "
+        "Reply in the same language as the user's question. "
+        "If the context does not contain the answer, say you do not know."
+        if req.use_rag
+        else "You are a helpful assistant. Answer from your general knowledge. Reply in the same language as the user's question."
+    )
     try:
         resp = client.chat.completions.create(
             model=settings.OPENROUTER_MODEL,
             messages=[
-                {"role": "system", "content": "You answer based only on the provided context and cite sources like [1]."},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": augmented_prompt},
             ],
             stream=False,
@@ -246,7 +260,7 @@ def query(req: QueryRequest):
         "question": req.question,
         "use_rag": req.use_rag,
         "framework": req.framework,
-        "query_embedding_preview": embed_query(req.question)[:10],
+        "query_embedding_preview": (q_emb or embed_query(req.question))[:10],
         "retrieved": retrieved,
         "augmented_prompt": augmented_prompt,
         "answer": answer,
@@ -263,12 +277,18 @@ def query_stream(req: QueryRequest):
         raise HTTPException(status_code=500, detail="OPENROUTER_API_KEY is not set on the server.")
     # Build prompt (same as above)
     retrieved = []
+    q_emb = None
     if req.use_rag:
         col = get_or_create_collection(req.framework)
         if col.count() == 0:
             raise HTTPException(status_code=400, detail="No documents indexed. Ingest first.")
         q_emb = embed_query(req.question)
-        results = col.query(query_embeddings=[q_emb], n_results=max(1, min(req.top_k, 10)), include=["documents", "metadatas", "distances"])
+        results = col.query(
+            query_embeddings=[q_emb],
+            n_results=max(1, min(req.top_k, 10)),
+            where=req.metadata_filter or None,
+            include=["documents", "metadatas", "distances"],
+        )
         docs = results.get("documents", [[]])[0]
         metas = results.get("metadatas", [[]])[0]
         dists = results.get("distances", [[]])[0]
@@ -288,13 +308,20 @@ def query_stream(req: QueryRequest):
 
     from openai import OpenAI
     client = OpenAI(base_url=settings.OPENROUTER_BASE_URL, api_key=settings.OPENROUTER_API_KEY)
+    system_prompt = (
+        "You answer ONLY from the provided context and cite sources like [1], [2]. "
+        "Reply in the same language as the user's question. "
+        "If the context does not contain the answer, say you do not know."
+        if req.use_rag
+        else "You are a helpful assistant. Answer from your general knowledge. Reply in the same language as the user's question."
+    )
 
     def event_gen():
         try:
             stream = client.chat.completions.create(
                 model=settings.OPENROUTER_MODEL,
                 messages=[
-                    {"role": "system", "content": "You answer based only on the provided context and cite sources like [1]."},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": augmented_prompt},
                 ],
                 stream=True,
@@ -302,9 +329,10 @@ def query_stream(req: QueryRequest):
             for chunk in stream:
                 delta = chunk.choices[0].delta.content if chunk.choices else None
                 if delta:
-                    yield f"data: {delta}\n\n"
-            yield "data: [DONE]\n\n"
+                    # JSON keeps newlines inside the token from breaking SSE framing.
+                    yield f"data: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'done': True})}\n\n"
         except Exception as e:
-            yield f"data: [ERROR] {str(e)}\n\n"
+            yield f"data: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(event_gen(), media_type="text/event-stream")
